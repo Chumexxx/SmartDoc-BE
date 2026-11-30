@@ -24,8 +24,7 @@ import { adminRouter } from './modules/admin/admin.routes.js';
 import { auditRouter } from './modules/audit/audit.routes.js';
 import { analyticsRouter } from './modules/analytics/analytics.routes.js';
 import { supportRouter } from './modules/support/support.routes.js';
-import { supportAdminRouter } from './modules/support/support-admin.routes.js';
-import { supportMetricsRouter } from './modules/support/support-metrics.routes.js';
+import { supportDeskRouter } from './modules/support/support-desk.routes.js';
 import { helpAdminRouter, helpRouter } from './modules/help/help.routes.js';
 
 export function buildOpenApiDocument() {
@@ -91,8 +90,7 @@ export function createApp() {
   api.use('/admin', analyticsRouter);
   api.use('/support', supportRouter);
   api.use('/help', helpRouter);
-  api.use('/admin/support', supportMetricsRouter);
-  api.use('/admin/support', supportAdminRouter);
+  api.use('/admin/support', supportDeskRouter);
   api.use('/admin/help', helpAdminRouter);
   app.use('/api/v1', api);
 
