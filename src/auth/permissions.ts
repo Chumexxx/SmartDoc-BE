@@ -1,4 +1,5 @@
 import type { Role } from '@prisma/client';
+import { env } from '../config/env.js';
 
 /**
  * Coarse-grained capabilities per role. These answer "may this kind of user ever do X?".
@@ -147,7 +148,12 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
 
 export const hasPermission = (role: Role, p: Permission) => ROLE_PERMISSIONS[role].has(p);
 
-/** Roles that handle other people's health data or run the platform must use MFA. */
-export const MFA_REQUIRED_ROLES: ReadonlySet<Role> = new Set<Role>(['DOCTOR', 'HOSPITAL', 'ADMIN', 'SUPER_ADMIN']);
+/**
+ * Two-step verification is the user's choice unless MFA_REQUIRED_ROLES lists their role (read on every check, so it can
+ * be tightened without a code change). It is recommended for everyone who handles other people's health data or runs the
+ * platform, and the apps nudge those roles to turn it on.
+ */
+export const MFA_REQUIRED_ROLES = { has: (role: Role) => (env.MFA_REQUIRED_ROLES as Role[]).includes(role) };
+export const MFA_RECOMMENDED_ROLES: ReadonlySet<Role> = new Set<Role>(['DOCTOR', 'HOSPITAL', 'ADMIN', 'SUPER_ADMIN']);
 
 export const ADMIN_ROLES: ReadonlySet<Role> = new Set<Role>(['ADMIN', 'SUPER_ADMIN']);

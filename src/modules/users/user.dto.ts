@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { HospitalMembership, User, DoctorProfile, Hospital } from '@prisma/client';
+import { MFA_RECOMMENDED_ROLES } from '../../auth/permissions.js';
 
 export const languageEnum = z.enum(['en', 'pcm', 'yo', 'ha', 'ig']);
 export const roleEnum = z.enum(['PATIENT', 'DOCTOR', 'HOSPITAL', 'ADMIN', 'SUPER_ADMIN']);
@@ -22,6 +23,8 @@ export const meDto = z.object({
   preferredLanguage: languageEnum,
   emailVerified: z.boolean(),
   mfaEnabled: z.boolean(),
+  /** Two-step verification is recommended (not required) for this account type */
+  mfaRecommended: z.boolean(),
   memberships: z.array(membershipDto),
   doctor: z
     .object({
@@ -56,6 +59,7 @@ export function toMeDto(u: UserWithRelations): MeDto {
     preferredLanguage: u.preferredLanguage,
     emailVerified: !!u.emailVerifiedAt,
     mfaEnabled: !!u.mfaEnabledAt,
+    mfaRecommended: MFA_RECOMMENDED_ROLES.has(u.role),
     memberships: (u.memberships ?? []).map((m) => ({
       hospitalId: m.hospitalId,
       hospitalName: m.hospital.name,

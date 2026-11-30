@@ -6,6 +6,8 @@ import { badRequest, forbidden, notFound } from '../../lib/errors.js';
 import type { AuthContext } from '../../auth/middleware.js';
 import type { User } from '@prisma/client';
 import { revokeAllForUser } from '../../auth/tokens.js';
+import { clearMfa } from '../../auth/mfa.js';
+import { MFA_REQUIRED_ROLES } from '../../auth/permissions.js';
 import { audit, verifyChain } from '../audit/audit.service.js';
 import { auditFilters, auditRowDto, queryAudit, toCsv } from '../audit/audit.query.js';
 import { sendEmail } from '../../integrations/email.js';
@@ -156,7 +158,7 @@ defineRoute(adminRouter, M, {
     const user = await prisma.user.findUnique({ where: { id: params.id } });
     if (!user) throw notFound('User');
     assertCanManage(auth, user);
-    await prisma.user.update({ where: { id: user.id }, data: { mfaEnabledAt: null, mfaSecretEnc: null } });
+    await clearMfa(user.id); // also removes their recovery codes
     await revokeAllForUser(user.id);
     await sendEmail({ to: user.email, subject: 'Your SmartDoc two-factor authentication was reset', text: `Hi ${user.firstName},\n\nAn administrator reset two-factor authentication on your account. You'll be asked to set it up again when you next sign in.\n\nIf you didn't ask for this, contact support immediately.` });
     await audit(req, { action: 'admin.user.reset_mfa', resourceType: 'user', resourceId: user.id, metadata: { reason: body.reason } });
@@ -216,7 +218,7 @@ defineRoute(adminRouter, M, {
     await sendEmail({
       to: user.email,
       subject: 'You are now a SmartDoc administrator',
-      text: `Hi ${user.firstName},\n\nYou have been made a SmartDoc platform administrator. Sign in again; you'll be asked to set up two-step verification before you can use the admin console.\n\nIf you weren't expecting this, contact the SmartDoc super admin immediately.`,
+      text: `Hi ${user.firstName},\n\nYou have been made a SmartDoc platform administrator. Sign in again. ${MFA_REQUIRED_ROLES.has('ADMIN') ? "You'll be asked to set up two-step verification before you can use the admin console." : 'We strongly recommend turning on two-step verification (Account, Security) before you use the admin console.'}\n\nIf you weren't expecting this, contact the SmartDoc super admin immediately.`,
     });
     await audit(req, { action: 'admin.user.promote', resourceType: 'user', resourceId: user.id, metadata: { reason: body.reason, fromRole: user.role } });
     return { ok: true as const };

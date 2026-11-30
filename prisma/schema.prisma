@@ -51,12 +51,18 @@ model User {
   phoneVerifiedAt   DateTime?
   mfaSecretEnc      String?
   mfaEnabledAt      DateTime?
+  /// Last TOTP time step accepted: a code (and any older one) can never be used twice
+  mfaLastStep       BigInt?
+  /// New authenticator waiting to be confirmed while changing devices
+  mfaPendingSecretEnc String?
+  mfaFailedCount    Int        @default(0)
   failedLoginCount  Int        @default(0)
   lockedUntil       DateTime?
   lastLoginAt       DateTime?
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt
 
+  mfaRecoveryCodes    MfaRecoveryCode[]
   patientProfile      PatientProfile?
   doctorProfile       DoctorProfile?
   memberships         HospitalMembership[]
@@ -660,4 +666,16 @@ model AdminNote {
   createdAt    DateTime @default(now())
 
   @@index([targetUserId, createdAt])
+}
+
+/// One-time recovery codes for when the authenticator is unavailable. Stored as keyed hashes; shown once.
+model MfaRecoveryCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }

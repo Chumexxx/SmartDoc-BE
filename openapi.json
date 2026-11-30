@@ -508,6 +508,9 @@
                             "mfaEnabled": {
                               "type": "boolean"
                             },
+                            "mfaRecommended": {
+                              "type": "boolean"
+                            },
                             "memberships": {
                               "type": "array",
                               "items": {
@@ -585,6 +588,7 @@
                             "preferredLanguage",
                             "emailVerified",
                             "mfaEnabled",
+                            "mfaRecommended",
                             "memberships",
                             "doctor"
                           ]
@@ -635,7 +639,7 @@
     },
     "/api/v1/auth/login/mfa": {
       "post": {
-        "summary": "Complete sign-in with an authenticator-app code",
+        "summary": "Complete sign-in with an authenticator code or a one-time recovery code",
         "tags": [
           "Auth"
         ],
@@ -644,19 +648,32 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "mfaToken": {
-                    "type": "string"
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mfaToken": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "mfaToken"
+                    ]
                   },
-                  "code": {
-                    "type": "string",
-                    "pattern": "^\\d{6}$"
+                  {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "pattern": "^\\d{6}$"
+                      },
+                      "recoveryCode": {
+                        "type": "string",
+                        "minLength": 10,
+                        "maxLength": 20
+                      }
+                    }
                   }
-                },
-                "required": [
-                  "mfaToken",
-                  "code"
                 ]
               }
             }
@@ -738,6 +755,9 @@
                         "mfaEnabled": {
                           "type": "boolean"
                         },
+                        "mfaRecommended": {
+                          "type": "boolean"
+                        },
                         "memberships": {
                           "type": "array",
                           "items": {
@@ -815,8 +835,15 @@
                         "preferredLanguage",
                         "emailVerified",
                         "mfaEnabled",
+                        "mfaRecommended",
                         "memberships",
                         "doctor"
+                      ]
+                    },
+                    "recoveryCodesLeft": {
+                      "type": [
+                        "number",
+                        "null"
                       ]
                     }
                   },
@@ -824,7 +851,8 @@
                     "accessToken",
                     "expiresIn",
                     "mfaSetupRequired",
-                    "user"
+                    "user",
+                    "recoveryCodesLeft"
                   ]
                 }
               }
@@ -832,6 +860,67 @@
           },
           "400": {
             "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa": {
+      "get": {
+        "summary": "Your two-step verification status",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "enabledAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "required": {
+                      "type": "boolean"
+                    },
+                    "recommended": {
+                      "type": "boolean"
+                    },
+                    "recoveryCodesLeft": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "enabledAt",
+                    "required",
+                    "recommended",
+                    "recoveryCodesLeft"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
           }
         }
       }
@@ -884,7 +973,7 @@
     },
     "/api/v1/auth/mfa/enable": {
       "post": {
-        "summary": "Confirm authenticator setup with a code; returns a fully-privileged session",
+        "summary": "Confirm authenticator setup with a code; returns a verified session and 10 one-time recovery codes (shown once)",
         "tags": [
           "Auth"
         ],
@@ -987,6 +1076,9 @@
                         "mfaEnabled": {
                           "type": "boolean"
                         },
+                        "mfaRecommended": {
+                          "type": "boolean"
+                        },
                         "memberships": {
                           "type": "array",
                           "items": {
@@ -1064,16 +1156,298 @@
                         "preferredLanguage",
                         "emailVerified",
                         "mfaEnabled",
+                        "mfaRecommended",
                         "memberships",
                         "doctor"
                       ]
+                    },
+                    "recoveryCodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [
                     "accessToken",
                     "expiresIn",
                     "mfaSetupRequired",
-                    "user"
+                    "user",
+                    "recoveryCodes"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/recovery-codes": {
+      "post": {
+        "summary": "Create a new set of recovery codes (the old ones stop working). Needs your password and a code.",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "recoveryCode": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "recoveryCodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "recoveryCodes"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/change/start": {
+      "post": {
+        "summary": "Move two-step verification to a new authenticator: confirm with your password and a current (or recovery) code, then scan the new QR code",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "recoveryCode": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "otpauthUrl": {
+                      "type": "string"
+                    },
+                    "secret": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "otpauthUrl",
+                    "secret"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/change/confirm": {
+      "post": {
+        "summary": "Finish moving to the new authenticator with a code from it; the old authenticator stops working",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/mfa/disable": {
+      "post": {
+        "summary": "Turn off two-step verification (needs your password and a code). Not allowed where your role requires it.",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "recoveryCode": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
                   ]
                 }
               }
@@ -1188,6 +1562,9 @@
                         "mfaEnabled": {
                           "type": "boolean"
                         },
+                        "mfaRecommended": {
+                          "type": "boolean"
+                        },
                         "memberships": {
                           "type": "array",
                           "items": {
@@ -1265,6 +1642,7 @@
                         "preferredLanguage",
                         "emailVerified",
                         "mfaEnabled",
+                        "mfaRecommended",
                         "memberships",
                         "doctor"
                       ]
@@ -1790,6 +2168,9 @@
                     "mfaEnabled": {
                       "type": "boolean"
                     },
+                    "mfaRecommended": {
+                      "type": "boolean"
+                    },
                     "memberships": {
                       "type": "array",
                       "items": {
@@ -1867,6 +2248,7 @@
                     "preferredLanguage",
                     "emailVerified",
                     "mfaEnabled",
+                    "mfaRecommended",
                     "memberships",
                     "doctor"
                   ]
@@ -1995,6 +2377,9 @@
                     "mfaEnabled": {
                       "type": "boolean"
                     },
+                    "mfaRecommended": {
+                      "type": "boolean"
+                    },
                     "memberships": {
                       "type": "array",
                       "items": {
@@ -2072,6 +2457,7 @@
                     "preferredLanguage",
                     "emailVerified",
                     "mfaEnabled",
+                    "mfaRecommended",
                     "memberships",
                     "doctor"
                   ]

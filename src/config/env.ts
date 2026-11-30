@@ -35,6 +35,8 @@ const schema = z.object({
     ? z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64')
     : z.string().default('ZGV2LW9ubHkta2V5LWRvLW5vdC11c2UtaW4tcHJvZCE='),
   ADMIN_IP_ALLOWLIST: csv,
+  // Roles that MUST use two-step verification (e.g. ADMIN,SUPER_ADMIN). Empty = optional for everyone, recommended for staff.
+  MFA_REQUIRED_ROLES: csv.pipe(z.array(z.enum(['PATIENT', 'DOCTOR', 'HOSPITAL', 'ADMIN', 'SUPER_ADMIN']))),
 
   ANTHROPIC_API_KEY: z.string().default(''),
   AI_MODEL: z.string().default('claude-opus-5-5'),

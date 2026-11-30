@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, bearer, createPatient, createPlatformAdmin, login } from './helpers.js';
 import { prisma } from '../src/lib/prisma.js';
+import { env } from '../src/config/env.js';
 
 let superAdmin: { token: string; id: string };
 let admin: { token: string; id: string };
@@ -12,7 +13,7 @@ beforeAll(async () => {
 });
 
 describe('super admin and admin hierarchy', () => {
-  it('the super admin promotes a verified user to admin, which signs them out and requires MFA', async () => {
+  it('the super admin promotes a verified user to admin, which signs them out (and enforces MFA where configured)', async () => {
     const p = await createPatient();
     await api().post(`/api/v1/admin/users/${p.id}/promote`).set(bearer(superAdmin.token)).send(reason).expect(200);
     const u = await prisma.user.findUniqueOrThrow({ where: { id: p.id } });
@@ -20,7 +21,14 @@ describe('super admin and admin hierarchy', () => {
     expect(u.roleBeforeAdmin).toBe('PATIENT');
     await api().post('/api/v1/auth/refresh').send({ refreshToken: p.refreshToken }).expect(401); // old session revoked
     const s = await login(p.email);
-    await api().get('/api/v1/admin/stats').set(bearer(s.accessToken!)).expect(403); // must enrol MFA first
+    await api().get('/api/v1/admin/stats').set(bearer(s.accessToken!)).expect(200); // MFA recommended, not forced, by default
+    const before = env.MFA_REQUIRED_ROLES;
+    env.MFA_REQUIRED_ROLES = ['ADMIN'];
+    try {
+      await api().get('/api/v1/admin/stats').set(bearer(s.accessToken!)).expect(403); // ...unless MFA_REQUIRED_ROLES lists ADMIN
+    } finally {
+      env.MFA_REQUIRED_ROLES = before;
+    }
   });
 
   it('the super admin demotes an admin back to their previous role', async () => {

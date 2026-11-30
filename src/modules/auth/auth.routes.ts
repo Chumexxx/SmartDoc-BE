@@ -2,12 +2,12 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
 import { defineRoute, okResponse } from '../../lib/route.js';
-import { badRequest, conflict, notFound, tooMany, unauthorized } from '../../lib/errors.js';
+import { badRequest, conflict, forbidden, notFound, tooMany, unauthorized } from '../../lib/errors.js';
 import { authLimiter, otpLimiter } from '../../lib/rateLimit.js';
 import { hashPassword, passwordSchema, verifyPassword } from '../../auth/password.js';
 import { consumeOtp, createOtp } from '../../auth/otp.js';
-import { newMfaSecret, verifyMfaCode } from '../../auth/mfa.js';
-import { MFA_REQUIRED_ROLES } from '../../auth/permissions.js';
+import { clearMfa, issueRecoveryCodes, newMfaSecret, recoveryCodesLeft, verifySecondFactor, verifyTotpOnce } from '../../auth/mfa.js';
+import { MFA_RECOMMENDED_ROLES, MFA_REQUIRED_ROLES } from '../../auth/permissions.js';
 import {
   issueSession,
   revokeAllForUser,
@@ -291,40 +291,102 @@ defineRoute(authRouter, M, {
     if (user.mfaEnabledAt) {
       return { mfaRequired: true as const, mfaToken: signPurposeToken(user.id, 'mfa-login', 5 * 60) };
     }
-    // Roles that require MFA but haven't set it up get a session limited to the MFA-setup routes.
-    const mfaSatisfied = !MFA_REQUIRED_ROLES.has(user.role);
-    const session = await issueSession(user, mfaSatisfied, meta(req));
+    // The session's mfa claim means a second factor was actually used. Roles listed in MFA_REQUIRED_ROLES
+    // without one are limited to the MFA-setup routes; for everyone else it's a recommendation.
+    const session = await issueSession(user, false, meta(req));
     await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     await audit(req, { action: 'auth.login', resourceType: 'user', resourceId: user.id }, { userId: user.id, role: user.role });
     return { mfaRequired: false as const, ...(await sessionPayload(req, res, user.id, session)) };
   },
 });
 
+const secondFactor = z
+  .object({
+    code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code').optional(),
+    recoveryCode: z.string().trim().min(10).max(20).optional(),
+  })
+  .refine((v) => !!v.code !== !!v.recoveryCode, 'Enter an authenticator code or a recovery code');
+
+/** Re-authentication for sensitive changes: the password AND a second factor. */
+const reauth = z.object({ password: z.string().min(1).max(128), code: z.string().trim().optional(), recoveryCode: z.string().trim().optional() });
+
+async function assertReauth(userId: string, body: z.infer<typeof reauth>, req: Request) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  if (!(await verifyPassword(user.passwordHash, body.password))) throw badRequest('Your password is incorrect');
+  if (!user.mfaEnabledAt) throw badRequest('Two-step verification is not on');
+  const via = await verifySecondFactor(user, body);
+  if (!via) throw badRequest('That code is incorrect or has already been used');
+  if (via === 'recovery') await audit(req, { action: 'auth.mfa.recovery_used', resourceType: 'user', resourceId: user.id });
+  return user;
+}
+
+async function securityEmail(user: { email: string; firstName: string }, subject: string, what: string) {
+  await sendEmail({
+    to: user.email,
+    subject,
+    text: `Hi ${user.firstName},\n\n${what}\n\nIf this wasn't you, reset your password immediately and contact SmartDoc support.`,
+  });
+}
+
 defineRoute(authRouter, M, {
   method: 'post',
   path: '/login/mfa',
-  summary: 'Complete sign-in with an authenticator-app code',
+  summary: 'Complete sign-in with an authenticator code or a one-time recovery code',
   tags: ['Auth'],
   public: true,
   middleware: [otpLimiter],
-  body: z.object({ mfaToken: z.string(), code: z.string().regex(/^\d{6}$/) }),
-  response: sessionResponse,
+  body: z.object({ mfaToken: z.string() }).and(secondFactor),
+  response: sessionResponse.extend({ recoveryCodesLeft: z.number().nullable() }),
   handler: async ({ body, req, res }) => {
     const userId = verifyPurposeToken(body.mfaToken, 'mfa-login');
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user?.mfaSecretEnc || !user.mfaEnabledAt || user.status !== 'ACTIVE') throw unauthorized();
-    if (!verifyMfaCode(user.mfaSecretEnc, body.code)) {
-      await audit(req, { action: 'auth.mfa.failed', resourceType: 'user', resourceId: user.id }, { userId: user.id, role: user.role });
-      throw badRequest('That code is incorrect.');
+    if (user.lockedUntil && user.lockedUntil > new Date()) {
+      throw tooMany(`Too many failed attempts. Try again after ${user.lockedUntil.toLocaleTimeString('en-NG')}.`);
     }
+    const via = await verifySecondFactor(user, body);
+    if (!via) {
+      const fails = user.mfaFailedCount + 1;
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { mfaFailedCount: fails >= LOCK_AFTER ? 0 : fails, lockedUntil: fails >= LOCK_AFTER ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null },
+      });
+      await audit(req, { action: 'auth.mfa.failed', resourceType: 'user', resourceId: user.id }, { userId: user.id, role: user.role });
+      throw badRequest(body.recoveryCode ? 'That recovery code is incorrect or has already been used.' : 'That code is incorrect or has already been used.');
+    }
+    await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), mfaFailedCount: 0 } });
     const session = await issueSession(user, true, meta(req));
-    await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-    await audit(req, { action: 'auth.login', resourceType: 'user', resourceId: user.id, metadata: { mfa: true } }, { userId: user.id, role: user.role });
-    return sessionPayload(req, res, user.id, session);
+    await audit(req, { action: 'auth.login', resourceType: 'user', resourceId: user.id, metadata: { mfa: via } }, { userId: user.id, role: user.role });
+    let left: number | null = null;
+    if (via === 'recovery') {
+      left = await recoveryCodesLeft(user.id);
+      await audit(req, { action: 'auth.mfa.recovery_used', resourceType: 'user', resourceId: user.id, metadata: { left } }, { userId: user.id, role: user.role });
+      await securityEmail(user, 'A SmartDoc recovery code was used', `Someone signed in to your SmartDoc account with one of your recovery codes. You have ${left} left. If you've lost your authenticator, change it from Account → Security, and create new recovery codes.`);
+    }
+    return { ...(await sessionPayload(req, res, user.id, session)), recoveryCodesLeft: left };
   },
 });
 
-// ─── MFA enrolment ──────────────────────────────────────────────────────────
+// ─── Two-step verification: set up, manage, turn off ───────────────────────
+
+defineRoute(authRouter, M, {
+  method: 'get',
+  path: '/mfa',
+  summary: 'Your two-step verification status',
+  tags: ['Auth'],
+  allowWithoutMfa: true,
+  response: z.object({ enabled: z.boolean(), enabledAt: z.string().nullable(), required: z.boolean(), recommended: z.boolean(), recoveryCodesLeft: z.number() }),
+  handler: async ({ auth }) => {
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: auth.userId } });
+    return {
+      enabled: !!user.mfaEnabledAt,
+      enabledAt: user.mfaEnabledAt?.toISOString() ?? null,
+      required: MFA_REQUIRED_ROLES.has(user.role),
+      recommended: MFA_RECOMMENDED_ROLES.has(user.role),
+      recoveryCodesLeft: user.mfaEnabledAt ? await recoveryCodesLeft(user.id) : 0,
+    };
+  },
+});
 
 defineRoute(authRouter, M, {
   method: 'post',
@@ -335,9 +397,9 @@ defineRoute(authRouter, M, {
   response: z.object({ otpauthUrl: z.string(), secret: z.string() }),
   handler: async ({ auth }) => {
     const user = await prisma.user.findUniqueOrThrow({ where: { id: auth.userId } });
-    if (user.mfaEnabledAt) throw conflict('Two-factor authentication is already on');
+    if (user.mfaEnabledAt) throw conflict('Two-step verification is already on. To move to a new phone, use "Change authenticator".');
     const { secret, secretEnc, otpauthUrl } = newMfaSecret(user.email);
-    await prisma.user.update({ where: { id: user.id }, data: { mfaSecretEnc: secretEnc } });
+    await prisma.user.update({ where: { id: user.id }, data: { mfaSecretEnc: secretEnc, mfaLastStep: null } });
     return { otpauthUrl, secret };
   },
 });
@@ -345,21 +407,92 @@ defineRoute(authRouter, M, {
 defineRoute(authRouter, M, {
   method: 'post',
   path: '/mfa/enable',
-  summary: 'Confirm authenticator setup with a code; returns a fully-privileged session',
+  summary: 'Confirm authenticator setup with a code; returns a verified session and 10 one-time recovery codes (shown once)',
   tags: ['Auth'],
   allowWithoutMfa: true,
   body: z.object({ code: z.string().regex(/^\d{6}$/) }),
-  response: sessionResponse,
+  response: sessionResponse.extend({ recoveryCodes: z.array(z.string()) }),
   handler: async ({ auth, body, req, res }) => {
     const user = await prisma.user.findUniqueOrThrow({ where: { id: auth.userId } });
     if (!user.mfaSecretEnc) throw badRequest('Start setup first');
-    if (user.mfaEnabledAt) throw conflict('Two-factor authentication is already on');
-    if (!verifyMfaCode(user.mfaSecretEnc, body.code)) throw badRequest('That code is incorrect.');
+    if (user.mfaEnabledAt) throw conflict('Two-step verification is already on');
+    if (!(await verifyTotpOnce(user, body.code))) throw badRequest('That code is incorrect.');
     await prisma.user.update({ where: { id: user.id }, data: { mfaEnabledAt: new Date() } });
+    const recoveryCodes = await issueRecoveryCodes(user.id);
     await revokeFamily(auth.sessionId);
     await audit(req, { action: 'auth.mfa.enabled', resourceType: 'user', resourceId: user.id });
+    await securityEmail(user, 'Two-step verification is on', 'Two-step verification was turned on for your SmartDoc account. Keep your recovery codes somewhere safe.');
     const session = await issueSession(user, true, meta(req));
-    return sessionPayload(req, res, user.id, session);
+    return { ...(await sessionPayload(req, res, user.id, session)), recoveryCodes };
+  },
+});
+
+defineRoute(authRouter, M, {
+  method: 'post',
+  path: '/mfa/recovery-codes',
+  summary: 'Create a new set of recovery codes (the old ones stop working). Needs your password and a code.',
+  tags: ['Auth'],
+  body: reauth,
+  response: z.object({ recoveryCodes: z.array(z.string()) }),
+  handler: async ({ auth, body, req }) => {
+    const user = await assertReauth(auth.userId, body, req);
+    const recoveryCodes = await issueRecoveryCodes(user.id);
+    await audit(req, { action: 'auth.mfa.recovery_regenerated', resourceType: 'user', resourceId: user.id });
+    await securityEmail(user, 'New SmartDoc recovery codes', 'New recovery codes were created for your SmartDoc account. Your old codes no longer work.');
+    return { recoveryCodes };
+  },
+});
+
+defineRoute(authRouter, M, {
+  method: 'post',
+  path: '/mfa/change/start',
+  summary: 'Move two-step verification to a new authenticator: confirm with your password and a current (or recovery) code, then scan the new QR code',
+  tags: ['Auth'],
+  body: reauth,
+  response: z.object({ otpauthUrl: z.string(), secret: z.string() }),
+  handler: async ({ auth, body, req }) => {
+    const user = await assertReauth(auth.userId, body, req);
+    const { secret, secretEnc, otpauthUrl } = newMfaSecret(user.email);
+    await prisma.user.update({ where: { id: user.id }, data: { mfaPendingSecretEnc: secretEnc } });
+    return { otpauthUrl, secret };
+  },
+});
+
+defineRoute(authRouter, M, {
+  method: 'post',
+  path: '/mfa/change/confirm',
+  summary: 'Finish moving to the new authenticator with a code from it; the old authenticator stops working',
+  tags: ['Auth'],
+  body: z.object({ code: z.string().regex(/^\d{6}$/) }),
+  response: okResponse,
+  handler: async ({ auth, body, req }) => {
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: auth.userId } });
+    if (!user.mfaPendingSecretEnc) throw badRequest('Start the change first');
+    // Steps are per secret, so reset the replay guard for the new one before checking it.
+    await prisma.user.update({ where: { id: user.id }, data: { mfaLastStep: null } });
+    if (!(await verifyTotpOnce(user, body.code, user.mfaPendingSecretEnc))) throw badRequest('That code is incorrect. Check the new authenticator and try again.');
+    await prisma.user.update({ where: { id: user.id }, data: { mfaSecretEnc: user.mfaPendingSecretEnc, mfaPendingSecretEnc: null } });
+    await prisma.refreshToken.updateMany({ where: { userId: user.id, revokedAt: null, familyId: { not: auth.sessionId } }, data: { revokedAt: new Date() } });
+    await audit(req, { action: 'auth.mfa.changed', resourceType: 'user', resourceId: user.id });
+    await securityEmail(user, 'Your SmartDoc authenticator was changed', 'Two-step verification on your SmartDoc account now uses a new authenticator app. Other devices were signed out.');
+    return { ok: true as const };
+  },
+});
+
+defineRoute(authRouter, M, {
+  method: 'post',
+  path: '/mfa/disable',
+  summary: 'Turn off two-step verification (needs your password and a code). Not allowed where your role requires it.',
+  tags: ['Auth'],
+  body: reauth,
+  response: okResponse,
+  handler: async ({ auth, body, req }) => {
+    if (MFA_REQUIRED_ROLES.has(auth.role)) throw forbidden('Two-step verification is required for your account type and cannot be turned off.');
+    const user = await assertReauth(auth.userId, body, req);
+    await clearMfa(user.id);
+    await audit(req, { action: 'auth.mfa.disabled', resourceType: 'user', resourceId: user.id });
+    await securityEmail(user, 'Two-step verification is off', 'Two-step verification was turned off for your SmartDoc account. We recommend turning it back on from Account → Security.');
+    return { ok: true as const };
   },
 });
 
