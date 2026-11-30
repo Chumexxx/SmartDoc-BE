@@ -65,7 +65,7 @@ export const messageDto = z.object({
   encounterId: z.string(),
   senderType: z.enum(['PATIENT', 'AI', 'DOCTOR', 'SYSTEM']),
   senderId: z.string().nullable(),
-  type: z.enum(['TEXT', 'VOICE_NOTE', 'IMAGE', 'FILE']),
+  type: z.enum(['TEXT', 'VOICE_NOTE', 'IMAGE', 'VIDEO', 'FILE']),
   text: z.string().nullable(),
   transcript: z.string().nullable(),
   attachment: z

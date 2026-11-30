@@ -37,6 +37,7 @@ export async function deleteObject(key: string) {
 
 export const AUDIO_TYPES = ['audio/webm', 'audio/ogg', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/wav', 'audio/aac', 'video/webm', 'video/mp4'];
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic'];
+export const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm', 'video/3gpp', 'video/x-matroska'];
 export const DOC_TYPES = ['application/pdf', ...IMAGE_TYPES];
 export const ROSTER_TYPES = ['text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
 

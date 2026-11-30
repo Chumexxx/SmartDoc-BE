@@ -385,6 +385,7 @@ enum MessageType {
   TEXT
   VOICE_NOTE
   IMAGE
+  VIDEO
   FILE
 }
 

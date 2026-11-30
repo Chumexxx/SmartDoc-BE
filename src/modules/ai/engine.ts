@@ -53,7 +53,7 @@ async function loadHistory(encounterId: string): Promise<ChatTurn[]> {
     if (m.senderType === 'PATIENT') {
       turns.push({
         role: 'user',
-        text: text ?? (m.type === 'VOICE_NOTE' ? '[The patient sent a voice note that could not be transcribed. Ask them to type a short summary.]' : m.type === 'IMAGE' ? '[The patient sent a photo. You cannot see it; a doctor will review it.]' : '[attachment]'),
+        text: text ?? (m.type === 'VOICE_NOTE' ? '[The patient sent a voice note that could not be transcribed. Ask them to type a short summary.]' : m.type === 'IMAGE' ? '[The patient sent a photo. You cannot see it; a doctor will review it.]' : m.type === 'VIDEO' ? '[The patient sent a video. You cannot view it; a doctor will review it.]' : '[attachment]'),
       });
     } else if (m.senderType === 'AI' && text) {
       turns.push({ role: 'assistant', text });
