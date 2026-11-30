@@ -77,3 +77,10 @@ The app still runs if these keys are missing:
 - **Rate limiting across instances:** the limiter is in-memory. Use a shared store if you run more than one API instance.
 - **Remaining `npm audit` items:** `effect`/`deepmerge-ts` come from the Prisma 6 CLI tooling, which is not used at request time; they clear when you move to Prisma 7.
 - **`xlsx` (SheetJS):** the npm release has known advisories. It is only used to read hospital-uploaded staff rosters. Consider SheetJS's own distribution, or CSV-only uploads.
+# SmartDoc-Backend
+This is the backend repo for smartdoc
+
+## Contributors
+
+- (https://github.com/Chumexxx) (obasyemeka@gmail.com) - Backend Developer
+- (https://github.com/hanklikesmatcha) (hank.likes.matcha@gmail.com) - AI Developer
