@@ -76,8 +76,11 @@ model User {
   payments            Payment[]
   invitesSent         Invite[]             @relation("InviteSender")
   callsStarted        Call[]
+  adminNotesAbout     AdminNote[]          @relation("AdminNoteTarget")
+  adminNotesWritten   AdminNote[]          @relation("AdminNoteAuthor")
 
   @@index([role, status])
+  @@index([createdAt])
 }
 
 model RefreshToken {
@@ -371,6 +374,7 @@ model Encounter {
   @@index([doctorId, status])
   @@index([hospitalId, status])
   @@index([status, triageLevel])
+  @@index([createdAt])
 }
 
 enum SenderType {
@@ -476,6 +480,7 @@ model Handoff {
 
   @@index([status, slaDeadline])
   @@index([encounterId])
+  @@index([createdAt])
 }
 
 enum CallType {
@@ -589,6 +594,7 @@ model Payment {
   updatedAt   DateTime      @updatedAt
 
   @@index([encounterId])
+  @@index([createdAt])
 }
 
 // ───────────────────────────── Notifications ─────────────────────────────
@@ -639,4 +645,19 @@ model AuditLog {
   @@index([patientId, createdAt])
   @@index([actorId, createdAt])
   @@index([resourceType, resourceId])
+}
+
+// ───────────────────────────── Admin notes ─────────────────────────────
+
+/// Internal notes admins keep about an account (e.g. verification calls, support history). Never shown to the user.
+model AdminNote {
+  id           String   @id @default(uuid()) @db.Uuid
+  targetUserId String   @db.Uuid
+  target       User     @relation("AdminNoteTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  authorId     String   @db.Uuid
+  author       User     @relation("AdminNoteAuthor", fields: [authorId], references: [id])
+  body         String
+  createdAt    DateTime @default(now())
+
+  @@index([targetUserId, createdAt])
 }

@@ -19,6 +19,7 @@ import { clinicalRouter } from './modules/clinical/clinical.routes.js';
 import { appointmentsRouter } from './modules/appointments/appointments.routes.js';
 import { paymentsRouter, paystackWebhook } from './modules/payments/payments.routes.js';
 import { adminRouter } from './modules/admin/admin.routes.js';
+import { analyticsRouter } from './modules/analytics/analytics.routes.js';
 
 export function buildOpenApiDocument() {
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
@@ -77,6 +78,7 @@ export function createApp() {
   api.use('/appointments', appointmentsRouter);
   api.use('/payments', paymentsRouter);
   api.use('/admin', adminRouter);
+  api.use('/admin', analyticsRouter);
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);

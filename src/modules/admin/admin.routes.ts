@@ -396,3 +396,110 @@ defineRoute(adminRouter, M, {
     res.send(toCsv(items));
   },
 });
+
+// ─── Account detail, internal notes, forced sign-out ───────────────────────
+
+const noteDto = z.object({ id: z.string(), body: z.string(), author: z.string(), createdAt: z.string() });
+const toNote = (n: { id: string; body: string; createdAt: Date; author: { firstName: string; lastName: string } }) => ({
+  id: n.id,
+  body: n.body,
+  author: `${n.author.firstName} ${n.author.lastName}`,
+  createdAt: n.createdAt.toISOString(),
+});
+
+defineRoute(adminRouter, M, {
+  ...base,
+  method: 'get',
+  path: '/users/:id',
+  summary: 'One account in detail: memberships, activity counts, live sessions, recent actions and internal notes (no clinical content)',
+  permissions: ['admin:users:read'],
+  params: idParam,
+  response: adminUserDto.extend({
+    phone: z.string().nullable(),
+    emailVerified: z.boolean(),
+    doctor: z.object({ mdcnLicenseNumber: z.string(), specialty: z.string().nullable(), verificationStatus: z.enum(['PENDING', 'VERIFIED', 'REJECTED']), onDuty: z.boolean() }).nullable(),
+    memberships: z.array(z.object({ hospitalId: z.string(), hospital: z.string(), role: z.enum(['ADMIN', 'STAFF', 'DOCTOR']), active: z.boolean() })),
+    counts: z.object({ consultationsAsPatient: z.number(), consultationsAsDoctor: z.number(), prescriptionsIssued: z.number(), payments: z.number() }),
+    sessions: z.array(z.object({ id: z.string(), userAgent: z.string().nullable(), ip: z.string().nullable(), startedAt: z.string(), expiresAt: z.string() })),
+    recentActivity: z.array(z.object({ id: z.string(), action: z.string(), resourceType: z.string().nullable(), ip: z.string().nullable(), at: z.string() })),
+    notes: z.array(noteDto),
+  }),
+  handler: async ({ params, req }) => {
+    const u = await prisma.user.findUnique({
+      where: { id: params.id },
+      include: { doctorProfile: true, memberships: { include: { hospital: { select: { name: true } } } } },
+    });
+    if (!u) throw notFound('User');
+    const now = new Date();
+    const [asPatient, asDoctor, rx, payments, sessions, activity, notes] = await Promise.all([
+      prisma.encounter.count({ where: { patientId: u.id } }),
+      prisma.encounter.count({ where: { doctorId: u.id } }),
+      prisma.prescription.count({ where: { doctorId: u.id } }),
+      prisma.payment.count({ where: { userId: u.id } }),
+      prisma.refreshToken.findMany({ where: { userId: u.id, revokedAt: null, expiresAt: { gt: now } }, orderBy: { createdAt: 'desc' }, take: 20 }),
+      prisma.auditLog.findMany({ where: { actorId: u.id }, orderBy: { createdAt: 'desc' }, take: 25, select: { id: true, action: true, resourceType: true, ip: true, createdAt: true } }),
+      prisma.adminNote.findMany({ where: { targetUserId: u.id }, orderBy: { createdAt: 'desc' }, take: 100, include: { author: { select: { firstName: true, lastName: true } } } }),
+    ]);
+    await audit(req, { action: 'admin.user.view', resourceType: 'user', resourceId: u.id });
+    return {
+      id: u.id,
+      email: u.email,
+      phone: u.phone,
+      firstName: u.firstName,
+      lastName: u.lastName,
+      role: u.role,
+      status: u.status,
+      mfaEnabled: !!u.mfaEnabledAt,
+      emailVerified: !!u.emailVerifiedAt,
+      lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
+      createdAt: u.createdAt.toISOString(),
+      doctor: u.doctorProfile
+        ? { mdcnLicenseNumber: u.doctorProfile.mdcnLicenseNumber, specialty: u.doctorProfile.specialty, verificationStatus: u.doctorProfile.verificationStatus, onDuty: u.doctorProfile.onDuty }
+        : null,
+      memberships: u.memberships.map((m) => ({ hospitalId: m.hospitalId, hospital: m.hospital.name, role: m.role, active: m.active })),
+      counts: { consultationsAsPatient: asPatient, consultationsAsDoctor: asDoctor, prescriptionsIssued: rx, payments },
+      sessions: sessions.map((s) => ({ id: s.id, userAgent: s.userAgent, ip: s.ip, startedAt: s.createdAt.toISOString(), expiresAt: s.expiresAt.toISOString() })),
+      recentActivity: activity.map((a) => ({ id: a.id.toString(), action: a.action, resourceType: a.resourceType, ip: a.ip, at: a.createdAt.toISOString() })),
+      notes: notes.map(toNote),
+    };
+  },
+});
+
+defineRoute(adminRouter, M, {
+  ...base,
+  method: 'post',
+  path: '/users/:id/notes',
+  summary: 'Add an internal note to an account (visible to administrators only; notes cannot be edited or deleted)',
+  permissions: ['admin:users:manage'],
+  params: idParam,
+  body: z.object({ body: z.string().trim().min(3).max(2000) }).strict(),
+  response: noteDto,
+  status: 201,
+  handler: async ({ auth, params, body, req }) => {
+    const target = await prisma.user.findUnique({ where: { id: params.id }, select: { id: true } });
+    if (!target) throw notFound('User');
+    const note = await prisma.adminNote.create({ data: { targetUserId: target.id, authorId: auth.userId, body: body.body }, include: { author: { select: { firstName: true, lastName: true } } } });
+    await audit(req, { action: 'admin.user.note', resourceType: 'user', resourceId: target.id, metadata: { noteId: note.id } });
+    return toNote(note);
+  },
+});
+
+defineRoute(adminRouter, M, {
+  ...base,
+  method: 'post',
+  path: '/users/:id/sign-out',
+  summary: 'Sign an account out of every device (e.g. a lost phone or suspected compromise)',
+  permissions: ['admin:users:manage'],
+  params: idParam,
+  body: z.object({ reason: z.string().trim().min(3).max(500) }).strict(),
+  response: z.object({ ok: z.literal(true), sessionsEnded: z.number() }),
+  handler: async ({ auth, params, body, req }) => {
+    const user = await prisma.user.findUnique({ where: { id: params.id } });
+    if (!user || user.status === 'DEACTIVATED') throw notFound('User');
+    assertCanManage(auth, user);
+    const live = await prisma.refreshToken.count({ where: { userId: user.id, revokedAt: null, expiresAt: { gt: new Date() } } });
+    await revokeAllForUser(user.id);
+    await audit(req, { action: 'admin.user.sign_out', resourceType: 'user', resourceId: user.id, metadata: { reason: body.reason, sessionsEnded: live } });
+    return { ok: true as const, sessionsEnded: live };
+  },
+});

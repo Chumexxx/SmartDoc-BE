@@ -12513,6 +12513,3633 @@
           }
         }
       }
+    },
+    "/api/v1/admin/users/{id}": {
+      "get": {
+        "summary": "One account in detail: memberships, activity counts, live sessions, recent actions and internal notes (no clinical content)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "firstName": {
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "PATIENT",
+                        "DOCTOR",
+                        "HOSPITAL",
+                        "ADMIN",
+                        "SUPER_ADMIN"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PENDING",
+                        "ACTIVE",
+                        "SUSPENDED",
+                        "DEACTIVATED"
+                      ]
+                    },
+                    "mfaEnabled": {
+                      "type": "boolean"
+                    },
+                    "lastLoginAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "emailVerified": {
+                      "type": "boolean"
+                    },
+                    "doctor": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "mdcnLicenseNumber": {
+                          "type": "string"
+                        },
+                        "specialty": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "verificationStatus": {
+                          "type": "string",
+                          "enum": [
+                            "PENDING",
+                            "VERIFIED",
+                            "REJECTED"
+                          ]
+                        },
+                        "onDuty": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "mdcnLicenseNumber",
+                        "specialty",
+                        "verificationStatus",
+                        "onDuty"
+                      ]
+                    },
+                    "memberships": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "hospitalId": {
+                            "type": "string"
+                          },
+                          "hospital": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "ADMIN",
+                              "STAFF",
+                              "DOCTOR"
+                            ]
+                          },
+                          "active": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "hospitalId",
+                          "hospital",
+                          "role",
+                          "active"
+                        ]
+                      }
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "consultationsAsPatient": {
+                          "type": "number"
+                        },
+                        "consultationsAsDoctor": {
+                          "type": "number"
+                        },
+                        "prescriptionsIssued": {
+                          "type": "number"
+                        },
+                        "payments": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "consultationsAsPatient",
+                        "consultationsAsDoctor",
+                        "prescriptionsIssued",
+                        "payments"
+                      ]
+                    },
+                    "sessions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "userAgent": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "ip": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "startedAt": {
+                            "type": "string"
+                          },
+                          "expiresAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "userAgent",
+                          "ip",
+                          "startedAt",
+                          "expiresAt"
+                        ]
+                      }
+                    },
+                    "recentActivity": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "resourceType": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "ip": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "action",
+                          "resourceType",
+                          "ip",
+                          "at"
+                        ]
+                      }
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "author": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "body",
+                          "author",
+                          "createdAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "email",
+                    "firstName",
+                    "lastName",
+                    "role",
+                    "status",
+                    "mfaEnabled",
+                    "lastLoginAt",
+                    "createdAt",
+                    "phone",
+                    "emailVerified",
+                    "doctor",
+                    "memberships",
+                    "counts",
+                    "sessions",
+                    "recentActivity",
+                    "notes"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/notes": {
+      "post": {
+        "summary": "Add an internal note to an account (visible to administrators only; notes cannot be edited or deleted)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "author": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "body",
+                    "author",
+                    "createdAt"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/sign-out": {
+      "post": {
+        "summary": "Sign an account out of every device (e.g. a lost phone or suspected compromise)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "sessionsEnded": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "sessionsEnded"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/analytics/overview": {
+      "get": {
+        "summary": "Headline KPIs with comparison and a time series",
+        "tags": [
+          "Admin analytics"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "last_7",
+                "last_30",
+                "last_90",
+                "month",
+                "quarter",
+                "year",
+                "custom"
+              ],
+              "default": "last_30"
+            },
+            "required": false,
+            "name": "period",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "none",
+                "previous_period",
+                "previous_year"
+              ],
+              "default": "previous_period"
+            },
+            "required": false,
+            "name": "compare",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "day",
+                "week",
+                "month"
+              ],
+              "default": "auto"
+            },
+            "required": false,
+            "name": "groupBy",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "range": {
+                      "type": "object",
+                      "properties": {
+                        "period": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "last_7",
+                            "last_30",
+                            "last_90",
+                            "month",
+                            "quarter",
+                            "year",
+                            "custom"
+                          ]
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        },
+                        "days": {
+                          "type": "number"
+                        },
+                        "groupBy": {
+                          "type": "string",
+                          "enum": [
+                            "day",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "compare": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "previous_period",
+                            "previous_year"
+                          ]
+                        },
+                        "previousFrom": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "previousTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tz": {
+                          "type": "string",
+                          "enum": [
+                            "Africa/Lagos"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "period",
+                        "from",
+                        "to",
+                        "days",
+                        "groupBy",
+                        "compare",
+                        "previousFrom",
+                        "previousTo",
+                        "tz"
+                      ]
+                    },
+                    "kpis": {
+                      "type": "object",
+                      "properties": {
+                        "newPatients": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "activePatients": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "consultations": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "emergencies": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "reachedDoctor": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "reachedDoctorPct": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "aiResolvedPct": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "prescriptions": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "appointments": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "revenueKobo": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "doctorsVerified": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "hospitalsVerified": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "newPatients",
+                        "activePatients",
+                        "consultations",
+                        "emergencies",
+                        "reachedDoctor",
+                        "reachedDoctorPct",
+                        "aiResolvedPct",
+                        "prescriptions",
+                        "appointments",
+                        "revenueKobo",
+                        "doctorsVerified",
+                        "hospitalsVerified"
+                      ]
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "bucket": {
+                            "type": "string"
+                          },
+                          "consultations": {
+                            "type": "number"
+                          },
+                          "emergencies": {
+                            "type": "number"
+                          },
+                          "withDoctor": {
+                            "type": "number"
+                          },
+                          "revenueKobo": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "bucket",
+                          "consultations",
+                          "emergencies",
+                          "withDoctor",
+                          "revenueKobo"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "range",
+                    "kpis",
+                    "series"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/analytics/clinical": {
+      "get": {
+        "summary": "Triage mix, red flags, languages, channels and a weekday × hour demand heatmap",
+        "tags": [
+          "Admin analytics"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "last_7",
+                "last_30",
+                "last_90",
+                "month",
+                "quarter",
+                "year",
+                "custom"
+              ],
+              "default": "last_30"
+            },
+            "required": false,
+            "name": "period",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "none",
+                "previous_period",
+                "previous_year"
+              ],
+              "default": "previous_period"
+            },
+            "required": false,
+            "name": "compare",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "day",
+                "week",
+                "month"
+              ],
+              "default": "auto"
+            },
+            "required": false,
+            "name": "groupBy",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "range": {
+                      "type": "object",
+                      "properties": {
+                        "period": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "last_7",
+                            "last_30",
+                            "last_90",
+                            "month",
+                            "quarter",
+                            "year",
+                            "custom"
+                          ]
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        },
+                        "days": {
+                          "type": "number"
+                        },
+                        "groupBy": {
+                          "type": "string",
+                          "enum": [
+                            "day",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "compare": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "previous_period",
+                            "previous_year"
+                          ]
+                        },
+                        "previousFrom": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "previousTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tz": {
+                          "type": "string",
+                          "enum": [
+                            "Africa/Lagos"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "period",
+                        "from",
+                        "to",
+                        "days",
+                        "groupBy",
+                        "compare",
+                        "previousFrom",
+                        "previousTo",
+                        "tz"
+                      ]
+                    },
+                    "triageMix": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "current": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "previous": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "change": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "changePct": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "current",
+                          "previous",
+                          "change",
+                          "changePct"
+                        ]
+                      }
+                    },
+                    "triageOverTime": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "bucket": {
+                            "type": "string"
+                          },
+                          "RED": {
+                            "type": "number"
+                          },
+                          "ORANGE": {
+                            "type": "number"
+                          },
+                          "YELLOW": {
+                            "type": "number"
+                          },
+                          "GREEN": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "bucket",
+                          "RED",
+                          "ORANGE",
+                          "YELLOW",
+                          "GREEN"
+                        ]
+                      }
+                    },
+                    "handoffRatePct": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "topRedFlags": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "flag": {
+                            "type": "string"
+                          },
+                          "consultations": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "flag",
+                          "consultations"
+                        ]
+                      }
+                    },
+                    "languages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "language": {
+                            "type": "string"
+                          },
+                          "consultations": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "language",
+                          "consultations"
+                        ]
+                      }
+                    },
+                    "channels": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "channel": {
+                            "type": "string"
+                          },
+                          "consultations": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "channel",
+                          "consultations"
+                        ]
+                      }
+                    },
+                    "demandHeatmap": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "range",
+                    "triageMix",
+                    "triageOverTime",
+                    "handoffRatePct",
+                    "topRedFlags",
+                    "languages",
+                    "channels",
+                    "demandHeatmap"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/analytics/operations": {
+      "get": {
+        "summary": "Doctor response times (p50/p90), SLA compliance and escalation by triage level, plus the live queue",
+        "tags": [
+          "Admin analytics"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "last_7",
+                "last_30",
+                "last_90",
+                "month",
+                "quarter",
+                "year",
+                "custom"
+              ],
+              "default": "last_30"
+            },
+            "required": false,
+            "name": "period",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "none",
+                "previous_period",
+                "previous_year"
+              ],
+              "default": "previous_period"
+            },
+            "required": false,
+            "name": "compare",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "day",
+                "week",
+                "month"
+              ],
+              "default": "auto"
+            },
+            "required": false,
+            "name": "groupBy",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "range": {
+                      "type": "object",
+                      "properties": {
+                        "period": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "last_7",
+                            "last_30",
+                            "last_90",
+                            "month",
+                            "quarter",
+                            "year",
+                            "custom"
+                          ]
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        },
+                        "days": {
+                          "type": "number"
+                        },
+                        "groupBy": {
+                          "type": "string",
+                          "enum": [
+                            "day",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "compare": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "previous_period",
+                            "previous_year"
+                          ]
+                        },
+                        "previousFrom": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "previousTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tz": {
+                          "type": "string",
+                          "enum": [
+                            "Africa/Lagos"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "period",
+                        "from",
+                        "to",
+                        "days",
+                        "groupBy",
+                        "compare",
+                        "previousFrom",
+                        "previousTo",
+                        "tz"
+                      ]
+                    },
+                    "overall": {
+                      "type": "object",
+                      "properties": {
+                        "timeToAccept": {
+                          "type": "object",
+                          "properties": {
+                            "p50": {
+                              "type": "object",
+                              "properties": {
+                                "current": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "previous": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "change": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "changePct": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "current",
+                                "previous",
+                                "change",
+                                "changePct"
+                              ]
+                            },
+                            "p90": {
+                              "type": "object",
+                              "properties": {
+                                "current": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "previous": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "change": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "changePct": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "current",
+                                "previous",
+                                "change",
+                                "changePct"
+                              ]
+                            },
+                            "n": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "p50",
+                            "p90",
+                            "n"
+                          ]
+                        },
+                        "slaMetPct": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "escalatedPct": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "handoffs": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "timeToAccept",
+                        "slaMetPct",
+                        "escalatedPct",
+                        "handoffs"
+                      ]
+                    },
+                    "byLevel": {
+                      "type": "object",
+                      "properties": {
+                        "RED": {
+                          "type": "object",
+                          "properties": {
+                            "slaMinutes": {
+                              "type": "number"
+                            },
+                            "timeToAcceptSeconds": {
+                              "type": "object",
+                              "properties": {
+                                "n": {
+                                  "type": "number"
+                                },
+                                "avg": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "p50": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "p90": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "n",
+                                "avg",
+                                "p50",
+                                "p90"
+                              ]
+                            },
+                            "slaMetPct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "escalatedPct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "handoffs": {
+                              "type": "number"
+                            },
+                            "unanswered": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "slaMinutes",
+                            "timeToAcceptSeconds",
+                            "slaMetPct",
+                            "escalatedPct",
+                            "handoffs",
+                            "unanswered"
+                          ]
+                        },
+                        "ORANGE": {
+                          "type": "object",
+                          "properties": {
+                            "slaMinutes": {
+                              "type": "number"
+                            },
+                            "timeToAcceptSeconds": {
+                              "type": "object",
+                              "properties": {
+                                "n": {
+                                  "type": "number"
+                                },
+                                "avg": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "p50": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "p90": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "n",
+                                "avg",
+                                "p50",
+                                "p90"
+                              ]
+                            },
+                            "slaMetPct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "escalatedPct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "handoffs": {
+                              "type": "number"
+                            },
+                            "unanswered": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "slaMinutes",
+                            "timeToAcceptSeconds",
+                            "slaMetPct",
+                            "escalatedPct",
+                            "handoffs",
+                            "unanswered"
+                          ]
+                        },
+                        "YELLOW": {
+                          "type": "object",
+                          "properties": {
+                            "slaMinutes": {
+                              "type": "number"
+                            },
+                            "timeToAcceptSeconds": {
+                              "type": "object",
+                              "properties": {
+                                "n": {
+                                  "type": "number"
+                                },
+                                "avg": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "p50": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "p90": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "n",
+                                "avg",
+                                "p50",
+                                "p90"
+                              ]
+                            },
+                            "slaMetPct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "escalatedPct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "handoffs": {
+                              "type": "number"
+                            },
+                            "unanswered": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "slaMinutes",
+                            "timeToAcceptSeconds",
+                            "slaMetPct",
+                            "escalatedPct",
+                            "handoffs",
+                            "unanswered"
+                          ]
+                        },
+                        "GREEN": {
+                          "type": "object",
+                          "properties": {
+                            "slaMinutes": {
+                              "type": "number"
+                            },
+                            "timeToAcceptSeconds": {
+                              "type": "object",
+                              "properties": {
+                                "n": {
+                                  "type": "number"
+                                },
+                                "avg": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "p50": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "p90": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "n",
+                                "avg",
+                                "p50",
+                                "p90"
+                              ]
+                            },
+                            "slaMetPct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "escalatedPct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "handoffs": {
+                              "type": "number"
+                            },
+                            "unanswered": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "slaMinutes",
+                            "timeToAcceptSeconds",
+                            "slaMetPct",
+                            "escalatedPct",
+                            "handoffs",
+                            "unanswered"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "RED",
+                        "ORANGE",
+                        "YELLOW",
+                        "GREEN"
+                      ]
+                    },
+                    "live": {
+                      "type": "object",
+                      "properties": {
+                        "waiting": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "level": {
+                                "type": "string",
+                                "enum": [
+                                  "RED",
+                                  "ORANGE",
+                                  "YELLOW",
+                                  "GREEN"
+                                ]
+                              },
+                              "waiting": {
+                                "type": "number"
+                              },
+                              "overdue": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "level",
+                              "waiting",
+                              "overdue"
+                            ]
+                          }
+                        },
+                        "oldestWaitingMinutes": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "doctorsOnDuty": {
+                          "type": "number"
+                        },
+                        "verifiedDoctors": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "waiting",
+                        "oldestWaitingMinutes",
+                        "doctorsOnDuty",
+                        "verifiedDoctors"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "range",
+                    "overall",
+                    "byLevel",
+                    "live"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/analytics/funnel": {
+      "get": {
+        "summary": "Patient journey funnel for the cohort that signed up in the period",
+        "tags": [
+          "Admin analytics"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "last_7",
+                "last_30",
+                "last_90",
+                "month",
+                "quarter",
+                "year",
+                "custom"
+              ],
+              "default": "last_30"
+            },
+            "required": false,
+            "name": "period",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "none",
+                "previous_period",
+                "previous_year"
+              ],
+              "default": "previous_period"
+            },
+            "required": false,
+            "name": "compare",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "day",
+                "week",
+                "month"
+              ],
+              "default": "auto"
+            },
+            "required": false,
+            "name": "groupBy",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "range": {
+                      "type": "object",
+                      "properties": {
+                        "period": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "last_7",
+                            "last_30",
+                            "last_90",
+                            "month",
+                            "quarter",
+                            "year",
+                            "custom"
+                          ]
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        },
+                        "days": {
+                          "type": "number"
+                        },
+                        "groupBy": {
+                          "type": "string",
+                          "enum": [
+                            "day",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "compare": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "previous_period",
+                            "previous_year"
+                          ]
+                        },
+                        "previousFrom": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "previousTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tz": {
+                          "type": "string",
+                          "enum": [
+                            "Africa/Lagos"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "period",
+                        "from",
+                        "to",
+                        "days",
+                        "groupBy",
+                        "compare",
+                        "previousFrom",
+                        "previousTo",
+                        "tz"
+                      ]
+                    },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "object",
+                            "properties": {
+                              "current": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "previous": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "change": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "changePct": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "current",
+                              "previous",
+                              "change",
+                              "changePct"
+                            ]
+                          },
+                          "fromPreviousStepPct": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "fromStartPct": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label",
+                          "count",
+                          "fromPreviousStepPct",
+                          "fromStartPct"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "range",
+                    "steps"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/analytics/geography": {
+      "get": {
+        "summary": "Demand and supply by state: patients, consultations, hospitals and on-duty doctors",
+        "tags": [
+          "Admin analytics"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "last_7",
+                "last_30",
+                "last_90",
+                "month",
+                "quarter",
+                "year",
+                "custom"
+              ],
+              "default": "last_30"
+            },
+            "required": false,
+            "name": "period",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "none",
+                "previous_period",
+                "previous_year"
+              ],
+              "default": "previous_period"
+            },
+            "required": false,
+            "name": "compare",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "day",
+                "week",
+                "month"
+              ],
+              "default": "auto"
+            },
+            "required": false,
+            "name": "groupBy",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "range": {
+                      "type": "object",
+                      "properties": {
+                        "period": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "last_7",
+                            "last_30",
+                            "last_90",
+                            "month",
+                            "quarter",
+                            "year",
+                            "custom"
+                          ]
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        },
+                        "days": {
+                          "type": "number"
+                        },
+                        "groupBy": {
+                          "type": "string",
+                          "enum": [
+                            "day",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "compare": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "previous_period",
+                            "previous_year"
+                          ]
+                        },
+                        "previousFrom": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "previousTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tz": {
+                          "type": "string",
+                          "enum": [
+                            "Africa/Lagos"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "period",
+                        "from",
+                        "to",
+                        "days",
+                        "groupBy",
+                        "compare",
+                        "previousFrom",
+                        "previousTo",
+                        "tz"
+                      ]
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string"
+                          },
+                          "patients": {
+                            "type": "number"
+                          },
+                          "consultations": {
+                            "type": "number"
+                          },
+                          "emergencies": {
+                            "type": "number"
+                          },
+                          "hospitals": {
+                            "type": "number"
+                          },
+                          "doctorsOnDuty": {
+                            "type": "number"
+                          },
+                          "loadPerDoctor": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "patients",
+                          "consultations",
+                          "emergencies",
+                          "hospitals",
+                          "doctorsOnDuty",
+                          "loadPerDoctor"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "range",
+                    "rows"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/analytics/leaderboards": {
+      "get": {
+        "summary": "Hospital and doctor performance tables",
+        "tags": [
+          "Admin analytics"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "last_7",
+                "last_30",
+                "last_90",
+                "month",
+                "quarter",
+                "year",
+                "custom"
+              ],
+              "default": "last_30"
+            },
+            "required": false,
+            "name": "period",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "none",
+                "previous_period",
+                "previous_year"
+              ],
+              "default": "previous_period"
+            },
+            "required": false,
+            "name": "compare",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "day",
+                "week",
+                "month"
+              ],
+              "default": "auto"
+            },
+            "required": false,
+            "name": "groupBy",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "range": {
+                      "type": "object",
+                      "properties": {
+                        "period": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "last_7",
+                            "last_30",
+                            "last_90",
+                            "month",
+                            "quarter",
+                            "year",
+                            "custom"
+                          ]
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        },
+                        "days": {
+                          "type": "number"
+                        },
+                        "groupBy": {
+                          "type": "string",
+                          "enum": [
+                            "day",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "compare": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "previous_period",
+                            "previous_year"
+                          ]
+                        },
+                        "previousFrom": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "previousTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tz": {
+                          "type": "string",
+                          "enum": [
+                            "Africa/Lagos"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "period",
+                        "from",
+                        "to",
+                        "days",
+                        "groupBy",
+                        "compare",
+                        "previousFrom",
+                        "previousTo",
+                        "tz"
+                      ]
+                    },
+                    "hospitals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "cases": {
+                            "type": "number"
+                          },
+                          "emergencies": {
+                            "type": "number"
+                          },
+                          "accepted": {
+                            "type": "number"
+                          },
+                          "medianSecondsToAccept": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "slaMetPct": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "revenueKobo": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "state",
+                          "cases",
+                          "emergencies",
+                          "accepted",
+                          "medianSecondsToAccept",
+                          "slaMetPct",
+                          "revenueKobo"
+                        ]
+                      }
+                    },
+                    "doctors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "casesAccepted": {
+                            "type": "number"
+                          },
+                          "medianSecondsToAccept": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "slaMetPct": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "prescriptions": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "casesAccepted",
+                          "medianSecondsToAccept",
+                          "slaMetPct",
+                          "prescriptions"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "range",
+                    "hospitals",
+                    "doctors"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/analytics/revenue": {
+      "get": {
+        "summary": "Consultation fees collected, failures and emergency waivers",
+        "tags": [
+          "Admin analytics"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "last_7",
+                "last_30",
+                "last_90",
+                "month",
+                "quarter",
+                "year",
+                "custom"
+              ],
+              "default": "last_30"
+            },
+            "required": false,
+            "name": "period",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "none",
+                "previous_period",
+                "previous_year"
+              ],
+              "default": "previous_period"
+            },
+            "required": false,
+            "name": "compare",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "day",
+                "week",
+                "month"
+              ],
+              "default": "auto"
+            },
+            "required": false,
+            "name": "groupBy",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "range": {
+                      "type": "object",
+                      "properties": {
+                        "period": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "last_7",
+                            "last_30",
+                            "last_90",
+                            "month",
+                            "quarter",
+                            "year",
+                            "custom"
+                          ]
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        },
+                        "days": {
+                          "type": "number"
+                        },
+                        "groupBy": {
+                          "type": "string",
+                          "enum": [
+                            "day",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "compare": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "previous_period",
+                            "previous_year"
+                          ]
+                        },
+                        "previousFrom": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "previousTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tz": {
+                          "type": "string",
+                          "enum": [
+                            "Africa/Lagos"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "period",
+                        "from",
+                        "to",
+                        "days",
+                        "groupBy",
+                        "compare",
+                        "previousFrom",
+                        "previousTo",
+                        "tz"
+                      ]
+                    },
+                    "totals": {
+                      "type": "object",
+                      "properties": {
+                        "revenueKobo": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "payments": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "averageFeeKobo": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "failed": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "failureRatePct": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "emergenciesWaived": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "revenueKobo",
+                        "payments",
+                        "averageFeeKobo",
+                        "failed",
+                        "failureRatePct",
+                        "emergenciesWaived"
+                      ]
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "bucket": {
+                            "type": "string"
+                          },
+                          "revenueKobo": {
+                            "type": "number"
+                          },
+                          "payments": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "bucket",
+                          "revenueKobo",
+                          "payments"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "range",
+                    "totals",
+                    "series"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/analytics/export": {
+      "get": {
+        "summary": "Download one analytics table as CSV (the export is audited)",
+        "tags": [
+          "Admin analytics"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "last_7",
+                "last_30",
+                "last_90",
+                "month",
+                "quarter",
+                "year",
+                "custom"
+              ],
+              "default": "last_30"
+            },
+            "required": false,
+            "name": "period",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "none",
+                "previous_period",
+                "previous_year"
+              ],
+              "default": "previous_period"
+            },
+            "required": false,
+            "name": "compare",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "day",
+                "week",
+                "month"
+              ],
+              "default": "auto"
+            },
+            "required": false,
+            "name": "groupBy",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "timeseries",
+                "funnel",
+                "geography",
+                "hospitals",
+                "doctors",
+                "revenue"
+              ]
+            },
+            "required": true,
+            "name": "table",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/attention": {
+      "get": {
+        "summary": "Work queue for administrators, oldest first, with ageing badges against the admin SLAs",
+        "tags": [
+          "Admin analytics"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "hospitalsToVerify": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "location": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "documents": {
+                            "type": "number"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "ok",
+                              "due_soon",
+                              "breached"
+                            ]
+                          },
+                          "ageHours": {
+                            "type": "number"
+                          },
+                          "dueAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "location",
+                          "documents",
+                          "state",
+                          "ageHours",
+                          "dueAt"
+                        ]
+                      }
+                    },
+                    "doctorsToVerify": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "mdcn": {
+                            "type": "string"
+                          },
+                          "hospitals": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "ok",
+                              "due_soon",
+                              "breached"
+                            ]
+                          },
+                          "ageHours": {
+                            "type": "number"
+                          },
+                          "dueAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "mdcn",
+                          "hospitals",
+                          "state",
+                          "ageHours",
+                          "dueAt"
+                        ]
+                      }
+                    },
+                    "overdueCases": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "encounterId": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "triageLevel": {
+                            "type": "string",
+                            "enum": [
+                              "RED",
+                              "ORANGE",
+                              "YELLOW",
+                              "GREEN"
+                            ]
+                          },
+                          "escalations": {
+                            "type": "number"
+                          },
+                          "waitingMinutes": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "encounterId",
+                          "title",
+                          "triageLevel",
+                          "escalations",
+                          "waitingMinutes"
+                        ]
+                      }
+                    },
+                    "failedPaymentsLast7Days": {
+                      "type": "number"
+                    },
+                    "sla": {
+                      "type": "object",
+                      "properties": {
+                        "hospitalReviewHours": {
+                          "type": "number"
+                        },
+                        "doctorLicenceReviewHours": {
+                          "type": "number"
+                        },
+                        "handoffMinutes": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        }
+                      },
+                      "required": [
+                        "hospitalReviewHours",
+                        "doctorLicenceReviewHours",
+                        "handoffMinutes"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "hospitalsToVerify",
+                    "doctorsToVerify",
+                    "overdueCases",
+                    "failedPaymentsLast7Days",
+                    "sla"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
     }
   },
   "webhooks": {}
