@@ -75,15 +75,3 @@ export const SUPPORT_CONTACT = {
   address: 'SmartDoc Health, Lagos, Nigeria',
   dataProtectionEmail: 'privacy@smartdoc.ng',
 };
-
-export const HELP_CATEGORIES = [
-  { key: 'getting-started', label: 'Getting started', description: 'Creating an account and finding your way around' },
-  { key: 'health-checks', label: 'Health checks and triage', description: 'How the assistant works and what the colours mean' },
-  { key: 'consultations', label: 'Consultations with doctors', description: 'Chat, calls, voice notes, prescriptions and follow-ups' },
-  { key: 'payments', label: 'Payments and refunds', description: 'Fees, failed payments and refunds' },
-  { key: 'account-security', label: 'Account and security', description: 'Signing in, passwords and two-step verification' },
-  { key: 'privacy', label: 'Privacy and your data', description: 'Who can see your record, consent and your rights' },
-  { key: 'doctors', label: 'For doctors', description: 'Duty, the queue, records and moving between hospitals' },
-  { key: 'hospitals', label: 'For hospitals', description: 'Registration, doctors, monitoring and settings' },
-] as const;
-export type HelpCategoryKey = (typeof HELP_CATEGORIES)[number]['key'];

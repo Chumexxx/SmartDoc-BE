@@ -76,7 +76,7 @@ describe('the support desk', () => {
     const p = await createPatient();
     const t = (await open(p.token, { subject: 'Cannot upload photo', category: 'TECHNICAL', message: 'The upload spins forever' }).expect(201)).body;
 
-    const q = await api().get('/api/v1/admin/support/tickets?view=unassigned').set(bearer(admin.token)).expect(200);
+    const q = await api().get(`/api/v1/admin/support/tickets?view=unassigned&q=${t.reference}`).set(bearer(admin.token)).expect(200);
     expect(q.body.items.some((x: { id: string }) => x.id === t.id)).toBe(true);
     expect(q.body.counts.unassigned).toBeGreaterThan(0);
 
