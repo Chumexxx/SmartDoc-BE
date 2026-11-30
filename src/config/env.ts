@@ -1,0 +1,73 @@
+import 'dotenv/config';
+import { z } from 'zod';
+
+const isProd = process.env.NODE_ENV === 'production';
+const isTest = process.env.NODE_ENV === 'test';
+
+/** In production a secret must be set; in dev/test a deterministic fallback keeps the app runnable. */
+const secret = (devFallback: string) =>
+  isProd ? z.string().min(32, 'must be at least 32 characters') : z.string().min(1).default(devFallback);
+
+const csv = z
+  .string()
+  .default('')
+  .transform((s) =>
+    s
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean),
+  );
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().default(4000),
+  API_PUBLIC_URL: z.string().url().default('http://localhost:4000'),
+  WEB_APP_URL: z.string().url().default('http://localhost:5173'),
+  CORS_ORIGINS: csv,
+
+  DATABASE_URL: z.string().min(1),
+
+  JWT_ACCESS_SECRET: secret('dev-access-secret-change-me-dev-access-secret'),
+  JWT_REFRESH_SECRET: secret('dev-refresh-secret-change-me-dev-refresh-secret'),
+  FILE_URL_SECRET: secret('dev-file-secret-change-me-dev-file-secret-000'),
+  // 32 bytes base64. Dev fallback is a fixed key so local data stays readable across restarts.
+  DATA_ENCRYPTION_KEY: isProd
+    ? z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64')
+    : z.string().default('ZGV2LW9ubHkta2V5LWRvLW5vdC11c2UtaW4tcHJvZCE='),
+  ADMIN_IP_ALLOWLIST: csv,
+
+  ANTHROPIC_API_KEY: z.string().default(''),
+  AI_MODEL: z.string().default('claude-opus-5-5'),
+
+  STT_PROVIDER: z.enum(['none']).default('none'),
+
+  LIVEKIT_URL: z.string().default(''),
+  LIVEKIT_API_KEY: z.string().default(''),
+  LIVEKIT_API_SECRET: z.string().default(''),
+
+  PAYSTACK_SECRET_KEY: z.string().default(''),
+  DEFAULT_CONSULTATION_FEE_KOBO: z.coerce.number().int().positive().default(500000),
+
+  SMTP_HOST: z.string().default(''),
+  SMTP_PORT: z.coerce.number().int().default(587),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASSWORD: z.string().default(''),
+  EMAIL_FROM: z.string().default('SmartDoc <no-reply@smartdoc.ng>'),
+
+  SMS_PROVIDER: z.enum(['console', 'termii']).default('console'),
+  TERMII_API_KEY: z.string().default(''),
+  TERMII_SENDER_ID: z.string().default('SmartDoc'),
+
+  STORAGE_DRIVER: z.enum(['local']).default('local'),
+  STORAGE_LOCAL_DIR: z.string().default('./storage'),
+});
+
+const parsed = schema.safeParse(process.env);
+if (!parsed.success) {
+  console.error('Invalid environment configuration:');
+  for (const issue of parsed.error.issues) console.error(`  ${issue.path.join('.')}: ${issue.message}`);
+  process.exit(1);
+}
+
+export const env = { ...parsed.data, isProd, isTest };
+export type Env = typeof env;

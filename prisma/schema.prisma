@@ -1,0 +1,635 @@
+// SmartDoc relational schema (PostgreSQL).
+// Fields suffixed `Enc` hold AES-256-GCM ciphertext produced by src/lib/crypto.ts — never query or log them raw.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── Identity & access ─────────────────────────────
+
+enum Role {
+  PATIENT
+  DOCTOR
+  HOSPITAL_ADMIN
+  HOSPITAL_STAFF
+  PLATFORM_ADMIN
+}
+
+enum UserStatus {
+  PENDING // created but e-mail not verified / invite not accepted
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED // patient requested deletion; PII scrubbed
+}
+
+enum Language {
+  en // English
+  pcm // Nigerian Pidgin
+  yo // Yoruba
+  ha // Hausa
+  ig // Igbo
+}
+
+model User {
+  id                String     @id @default(uuid()) @db.Uuid
+  email             String     @unique
+  phone             String?    @unique
+  passwordHash      String?
+  role              Role
+  status            UserStatus @default(PENDING)
+  firstName         String
+  lastName          String
+  preferredLanguage Language   @default(en)
+  emailVerifiedAt   DateTime?
+  phoneVerifiedAt   DateTime?
+  mfaSecretEnc      String?
+  mfaEnabledAt      DateTime?
+  failedLoginCount  Int        @default(0)
+  lockedUntil       DateTime?
+  lastLoginAt       DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  patientProfile      PatientProfile?
+  doctorProfile       DoctorProfile?
+  memberships         HospitalMembership[]
+  refreshTokens       RefreshToken[]
+  otpCodes            OtpCode[]
+  deviceTokens        DeviceToken[]
+  notifications       Notification[]
+  patientEncounters   Encounter[]          @relation("PatientEncounters")
+  doctorEncounters    Encounter[]          @relation("DoctorEncounters")
+  consentsGiven       Consent[]
+  messagesSent        Message[]
+  prescriptionsIssued Prescription[]       @relation("PrescriptionDoctor")
+  prescriptions       Prescription[]       @relation("PrescriptionPatient")
+  appointmentsAsPatient Appointment[]      @relation("AppointmentPatient")
+  appointmentsAsDoctor  Appointment[]      @relation("AppointmentDoctor")
+  availability        AvailabilitySlot[]
+  payments            Payment[]
+  invitesSent         Invite[]             @relation("InviteSender")
+  callsStarted        Call[]
+
+  @@index([role, status])
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  familyId   String    @db.Uuid // all rotations of one login share a family; reuse revokes the family
+  mfaVerified Boolean  @default(false)
+  userAgent  String?
+  ip         String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  replacedBy String?   @db.Uuid
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+enum OtpPurpose {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+  PHONE_VERIFY
+}
+
+model OtpCode {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @db.Uuid
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose   OtpPurpose
+  codeHash  String
+  attempts  Int        @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime   @default(now())
+
+  @@index([userId, purpose])
+}
+
+// ───────────────────────────── Patients ─────────────────────────────
+
+enum Sex {
+  MALE
+  FEMALE
+  INTERSEX
+  UNDISCLOSED
+}
+
+enum Genotype {
+  AA
+  AS
+  AC
+  SS
+  SC
+  UNKNOWN
+}
+
+model PatientProfile {
+  userId                String    @id @db.Uuid
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateOfBirth           DateTime? @db.Date
+  sex                   Sex?
+  bloodGroup            String?
+  genotype              Genotype?
+  heightCm              Int?
+  weightKg              Decimal?  @db.Decimal(5, 1)
+  addressEnc            String?
+  state                 String?
+  lga                   String?
+  emergencyContactName  String?
+  emergencyContactPhoneEnc String?
+  emergencyContactRelation String?
+  insuranceProvider     String?
+  insuranceNumberEnc    String?
+  // Hospital the patient registered with / prefers; first target for handoffs (requires consent)
+  preferredHospitalId   String?   @db.Uuid
+  preferredHospital     Hospital? @relation(fields: [preferredHospitalId], references: [id])
+  dataProcessingConsentAt DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  allergies   Allergy[]
+  medications Medication[]
+  conditions  Condition[]
+}
+
+model Allergy {
+  id        String         @id @default(uuid()) @db.Uuid
+  patientId String         @db.Uuid
+  patient   PatientProfile @relation(fields: [patientId], references: [userId], onDelete: Cascade)
+  substance String
+  reaction  String?
+  severity  String?
+  createdAt DateTime       @default(now())
+}
+
+model Medication {
+  id        String         @id @default(uuid()) @db.Uuid
+  patientId String         @db.Uuid
+  patient   PatientProfile @relation(fields: [patientId], references: [userId], onDelete: Cascade)
+  name      String
+  dose      String?
+  frequency String?
+  active    Boolean        @default(true)
+  createdAt DateTime       @default(now())
+}
+
+model Condition {
+  id          String         @id @default(uuid()) @db.Uuid
+  patientId   String         @db.Uuid
+  patient     PatientProfile @relation(fields: [patientId], references: [userId], onDelete: Cascade)
+  name        String
+  diagnosedAt DateTime?      @db.Date
+  notes       String?
+  createdAt   DateTime       @default(now())
+}
+
+// ───────────────────────────── Hospitals & doctors ─────────────────────────────
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+model Hospital {
+  id                    String             @id @default(uuid()) @db.Uuid
+  name                  String
+  registrationNumber    String             @unique
+  email                 String
+  phone                 String?
+  address               String?
+  city                  String?
+  state                 String?
+  website               String?
+  description           String?
+  specialties           String[]
+  emergencyServices     Boolean            @default(false)
+  bedCapacity           Int?
+  accreditation         String?
+  consultationFeeKobo   Int?
+  verificationStatus    VerificationStatus @default(PENDING)
+  verifiedAt            DateTime?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  memberships  HospitalMembership[]
+  consents     Consent[]
+  encounters   Encounter[]
+  invites      Invite[]
+  documents    Attachment[]         @relation("HospitalDocuments")
+  appointments Appointment[]
+  patients     PatientProfile[]
+}
+
+enum MembershipRole {
+  ADMIN
+  STAFF
+  DOCTOR
+}
+
+model HospitalMembership {
+  id         String         @id @default(uuid()) @db.Uuid
+  userId     String         @db.Uuid
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hospitalId String         @db.Uuid
+  hospital   Hospital       @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  role       MembershipRole
+  active     Boolean        @default(true)
+  createdAt  DateTime       @default(now())
+
+  @@unique([userId, hospitalId])
+  @@index([hospitalId, role])
+}
+
+model DoctorProfile {
+  userId             String             @id @db.Uuid
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mdcnLicenseNumber  String             @unique
+  specialty          String?
+  bio                String?
+  yearsOfExperience  Int?
+  languages          Language[]
+  verificationStatus VerificationStatus @default(PENDING)
+  verifiedAt         DateTime?
+  verifiedById       String?            @db.Uuid
+  onDuty             Boolean            @default(false)
+  onDutySince        DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([verificationStatus, onDuty])
+}
+
+model Invite {
+  id         String         @id @default(uuid()) @db.Uuid
+  hospitalId String         @db.Uuid
+  hospital   Hospital       @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  email      String
+  firstName  String
+  lastName   String
+  role       MembershipRole
+  specialty  String?
+  tokenHash  String         @unique
+  sentById   String         @db.Uuid
+  sentBy     User           @relation("InviteSender", fields: [sentById], references: [id])
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime       @default(now())
+
+  @@index([hospitalId])
+  @@index([email])
+}
+
+// ───────────────────────────── Consent ─────────────────────────────
+
+enum ConsentScope {
+  FULL_RECORD // hospital staff/doctors may view history and encounters
+  ENCOUNTERS_ONLY // only encounters handed to this hospital
+}
+
+model Consent {
+  id         String       @id @default(uuid()) @db.Uuid
+  patientId  String       @db.Uuid
+  patient    User         @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  hospitalId String       @db.Uuid
+  hospital   Hospital     @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  scope      ConsentScope
+  grantedAt  DateTime     @default(now())
+  revokedAt  DateTime?
+
+  @@index([patientId, hospitalId])
+}
+
+// ───────────────────────────── Encounters (core loop) ─────────────────────────────
+
+enum EncounterStatus {
+  AI_INTAKE
+  AWAITING_DOCTOR
+  AWAITING_PAYMENT
+  WITH_DOCTOR
+  CLOSED
+}
+
+enum TriageLevel {
+  RED // emergency — immediate
+  ORANGE // very urgent — doctor within 10 min
+  YELLOW // urgent — doctor within 60 min
+  GREEN // routine — self-care / optional doctor
+}
+
+enum Channel {
+  WEB
+  MOBILE
+  WHATSAPP
+}
+
+model Encounter {
+  id               String          @id @default(uuid()) @db.Uuid
+  patientId        String          @db.Uuid
+  patient          User            @relation("PatientEncounters", fields: [patientId], references: [id])
+  hospitalId       String?         @db.Uuid
+  hospital         Hospital?       @relation(fields: [hospitalId], references: [id])
+  doctorId         String?         @db.Uuid
+  doctor           User?           @relation("DoctorEncounters", fields: [doctorId], references: [id])
+  status           EncounterStatus @default(AI_INTAKE)
+  triageLevel      TriageLevel?
+  title            String          @default("New consultation")
+  chiefComplaint   String?
+  language         Language        @default(en)
+  channel          Channel         @default(WEB)
+  closedAt         DateTime?
+  closedReason     String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  lastMessageAt    DateTime?
+
+  messages      Message[]
+  triages       TriageAssessment[]
+  summaries     ClinicalSummary[]
+  handoffs      Handoff[]
+  calls         Call[]
+  prescriptions Prescription[]
+  payments      Payment[]
+  attachments   Attachment[]
+  appointments  Appointment[]
+
+  @@index([patientId, status])
+  @@index([doctorId, status])
+  @@index([hospitalId, status])
+  @@index([status, triageLevel])
+}
+
+enum SenderType {
+  PATIENT
+  AI
+  DOCTOR
+  SYSTEM
+}
+
+enum MessageType {
+  TEXT
+  VOICE_NOTE
+  IMAGE
+  FILE
+}
+
+model Message {
+  id             String      @id @default(uuid()) @db.Uuid
+  encounterId    String      @db.Uuid
+  encounter      Encounter   @relation(fields: [encounterId], references: [id], onDelete: Cascade)
+  senderType     SenderType
+  senderId       String?     @db.Uuid
+  sender         User?       @relation(fields: [senderId], references: [id])
+  type           MessageType @default(TEXT)
+  bodyEnc        String?
+  transcriptEnc  String?
+  attachmentId   String?     @unique @db.Uuid
+  attachment     Attachment? @relation(fields: [attachmentId], references: [id])
+  // Client-generated key so offline retries never create duplicates
+  idempotencyKey String?
+  readAt         DateTime?
+  createdAt      DateTime    @default(now())
+
+  @@unique([encounterId, idempotencyKey])
+  @@index([encounterId, createdAt])
+}
+
+model Attachment {
+  id          String     @id @default(uuid()) @db.Uuid
+  ownerId     String     @db.Uuid // uploader
+  encounterId String?    @db.Uuid
+  encounter   Encounter? @relation(fields: [encounterId], references: [id], onDelete: Cascade)
+  hospitalId  String?    @db.Uuid
+  hospital    Hospital?  @relation("HospitalDocuments", fields: [hospitalId], references: [id], onDelete: Cascade)
+  storageKey  String     @unique
+  mimeType    String
+  sizeBytes   Int
+  durationSec Int?
+  createdAt   DateTime   @default(now())
+  message     Message?
+}
+
+model TriageAssessment {
+  id           String      @id @default(uuid()) @db.Uuid
+  encounterId  String      @db.Uuid
+  encounter    Encounter   @relation(fields: [encounterId], references: [id], onDelete: Cascade)
+  level        TriageLevel
+  redFlags     String[]
+  rationale    String
+  source       String // "rules" | "ai" | "rules+ai" | "doctor"
+  modelVersion String?
+  createdAt    DateTime    @default(now())
+
+  @@index([encounterId, createdAt])
+}
+
+model ClinicalSummary {
+  id           String    @id @default(uuid()) @db.Uuid
+  encounterId  String    @db.Uuid
+  encounter    Encounter @relation(fields: [encounterId], references: [id], onDelete: Cascade)
+  contentEnc   String // encrypted JSON (structured history)
+  modelVersion String?
+  approvedById String?   @db.Uuid
+  approvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([encounterId])
+}
+
+enum HandoffStatus {
+  PENDING
+  ACCEPTED
+  ESCALATED
+  CANCELLED
+}
+
+model Handoff {
+  id              String        @id @default(uuid()) @db.Uuid
+  encounterId     String        @db.Uuid
+  encounter       Encounter     @relation(fields: [encounterId], references: [id], onDelete: Cascade)
+  triageLevel     TriageLevel
+  targetHospitalId String?      @db.Uuid
+  status          HandoffStatus @default(PENDING)
+  slaDeadline     DateTime
+  escalationCount Int           @default(0)
+  acceptedById    String?       @db.Uuid
+  acceptedAt      DateTime?
+  reason          String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([status, slaDeadline])
+  @@index([encounterId])
+}
+
+enum CallType {
+  AUDIO
+  VIDEO
+}
+
+model Call {
+  id          String    @id @default(uuid()) @db.Uuid
+  encounterId String    @db.Uuid
+  encounter   Encounter @relation(fields: [encounterId], references: [id], onDelete: Cascade)
+  roomName    String    @unique
+  type        CallType
+  startedById String    @db.Uuid
+  startedBy   User      @relation(fields: [startedById], references: [id])
+  startedAt   DateTime  @default(now())
+  answeredAt  DateTime?
+  endedAt     DateTime?
+}
+
+// ───────────────────────────── Prescriptions, appointments, payments ─────────────────────────────
+
+model Prescription {
+  id          String             @id @default(uuid()) @db.Uuid
+  encounterId String             @db.Uuid
+  encounter   Encounter          @relation(fields: [encounterId], references: [id], onDelete: Cascade)
+  doctorId    String             @db.Uuid
+  doctor      User               @relation("PrescriptionDoctor", fields: [doctorId], references: [id])
+  patientId   String             @db.Uuid
+  patient     User               @relation("PrescriptionPatient", fields: [patientId], references: [id])
+  notes       String?
+  issuedAt    DateTime           @default(now())
+  revokedAt   DateTime?
+  items       PrescriptionItem[]
+
+  @@index([patientId])
+}
+
+model PrescriptionItem {
+  id             String       @id @default(uuid()) @db.Uuid
+  prescriptionId String       @db.Uuid
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  drugName       String
+  strength       String?
+  dose           String
+  route          String?
+  frequency      String
+  durationDays   Int?
+  instructions   String?
+}
+
+model AvailabilitySlot {
+  id        String   @id @default(uuid()) @db.Uuid
+  doctorId  String   @db.Uuid
+  doctor    User     @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  startsAt  DateTime
+  endsAt    DateTime
+  createdAt DateTime @default(now())
+
+  @@index([doctorId, startsAt])
+}
+
+enum AppointmentStatus {
+  BOOKED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+model Appointment {
+  id          String            @id @default(uuid()) @db.Uuid
+  patientId   String            @db.Uuid
+  patient     User              @relation("AppointmentPatient", fields: [patientId], references: [id])
+  doctorId    String            @db.Uuid
+  doctor      User              @relation("AppointmentDoctor", fields: [doctorId], references: [id])
+  hospitalId  String?           @db.Uuid
+  hospital    Hospital?         @relation(fields: [hospitalId], references: [id])
+  encounterId String?           @db.Uuid
+  encounter   Encounter?        @relation(fields: [encounterId], references: [id])
+  startsAt    DateTime
+  endsAt      DateTime
+  reason      String?
+  status      AppointmentStatus @default(BOOKED)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([doctorId, startsAt])
+  @@index([patientId, startsAt])
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  WAIVED // emergency (RED) cases are never charged up-front
+}
+
+model Payment {
+  id          String        @id @default(uuid()) @db.Uuid
+  userId      String        @db.Uuid
+  user        User          @relation(fields: [userId], references: [id])
+  encounterId String?       @db.Uuid
+  encounter   Encounter?    @relation(fields: [encounterId], references: [id])
+  amountKobo  Int
+  currency    String        @default("NGN")
+  reference   String        @unique
+  status      PaymentStatus @default(PENDING)
+  provider    String        @default("paystack")
+  paidAt      DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([encounterId])
+}
+
+// ───────────────────────────── Notifications ─────────────────────────────
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  body      String
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+}
+
+model DeviceToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  platform  String // ios | android | web
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ───────────────────────────── Audit (append-only) ─────────────────────────────
+
+model AuditLog {
+  id           BigInt   @id @default(autoincrement())
+  actorId      String?  @db.Uuid
+  actorRole    Role?
+  action       String // e.g. "patient.read", "encounter.message.create", "admin.user.suspend"
+  resourceType String
+  resourceId   String?
+  patientId    String?  @db.Uuid // whose health data was touched, for patient-facing access reports
+  ip           String?
+  userAgent    String?
+  metadata     Json?
+  createdAt    DateTime @default(now())
+
+  @@index([patientId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([resourceType, resourceId])
+}
