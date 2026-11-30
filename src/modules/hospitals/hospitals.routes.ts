@@ -9,6 +9,9 @@ import { audit } from '../audit/audit.service.js';
 import { auditFilters, auditRowDto, queryAudit } from '../audit/audit.query.js';
 import { createInvite, inviteInput, parseRoster } from './invites.js';
 import { endMembership } from './membership.service.js';
+import { closeHospital } from '../users/deletion.service.js';
+import { verifyPassword } from '../../auth/password.js';
+import { verifySecondFactor } from '../../auth/mfa.js';
 import { DOC_TYPES, ROSTER_TYPES, memoryUpload, putObject, sniffType } from '../files/storage.js';
 import { encounterPeopleInclude, encounterStatusEnum, encounterSummaryDto, toEncounterSummary, triageLevelEnum } from '../encounters/encounter.dto.js';
 import { ageFrom } from '../patients/patient.dto.js';
@@ -534,5 +537,27 @@ defineRoute(hospitalsRouter, M, {
     const result = await queryAudit(query, members.map((m) => m.userId));
     await audit(req, { action: 'hospital.audit.read', resourceType: 'hospital', resourceId: params.hospitalId });
     return result;
+  },
+});
+
+defineRoute(hospitalsRouter, M, {
+  method: 'post',
+  path: '/:hospitalId/close',
+  summary: 'Close the hospital’s SmartDoc account. All its doctors and administrators lose access through it; open cases go to other doctors; patients’ consent ends. Confirm by typing the hospital’s name, with your password (and a code if you use two-step verification).',
+  tags: ['Hospitals'],
+  permissions: ['hospital:update'],
+  params: hospitalParam,
+  body: z.object({ confirmName: z.string().trim(), password: z.string().min(1), code: z.string().trim().optional(), recoveryCode: z.string().trim().optional(), reason: z.string().trim().max(500).optional() }).strict(),
+  response: z.object({ ok: z.literal(true), doctorsRemoved: z.number(), adminAccountsClosed: z.number(), requeued: z.number() }),
+  handler: async ({ auth, params, body, req }) => {
+    await assertHospitalRole(auth, params.hospitalId, ['ADMIN']);
+    const [hospital, user] = await Promise.all([prisma.hospital.findUniqueOrThrow({ where: { id: params.hospitalId } }), prisma.user.findUniqueOrThrow({ where: { id: auth.userId } })]);
+    if (body.confirmName.toLowerCase() !== hospital.name.toLowerCase()) throw badRequest('Type the hospital’s name exactly to confirm');
+    if (!(await verifyPassword(user.passwordHash, body.password))) throw badRequest('Your password is incorrect');
+    if (user.mfaEnabledAt && !(await verifySecondFactor(user, body))) throw badRequest('Enter a current authenticator code or a recovery code');
+    // Audit before closing: closing may close this administrator's own account too.
+    await audit(req, { action: 'hospital.close', resourceType: 'hospital', resourceId: hospital.id, metadata: { reason: body.reason ?? null } });
+    const r = await closeHospital(hospital.id, auth.userId, 'HOSPITAL', body.reason ?? null);
+    return { ok: true as const, ...r };
   },
 });

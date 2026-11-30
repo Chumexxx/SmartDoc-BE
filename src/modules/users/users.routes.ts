@@ -4,7 +4,8 @@ import { prisma } from '../../lib/prisma.js';
 import { defineRoute, idParam, okResponse, pageQuery, paginate } from '../../lib/route.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { verifyPassword } from '../../auth/password.js';
-import { revokeAllForUser } from '../../auth/tokens.js';
+import { verifySecondFactor } from '../../auth/mfa.js';
+import { assertCanDelete, deleteOwnAccount, deletionPreview } from './deletion.service.js';
 import { decryptNullable } from '../../lib/crypto.js';
 import { audit } from '../audit/audit.service.js';
 import { describeAction } from '../audit/actions.js';
@@ -280,38 +281,47 @@ defineRoute(usersRouter, M, {
 defineRoute(usersRouter, M, {
   method: 'post',
   path: '/delete-account',
-  summary: 'Delete your account. Personal details are erased; clinical records are kept only as long as the law requires.',
+  summary: 'Delete your account. Needs your password, a second factor if two-step verification is on, and confirm: "DELETE". A hospital’s only administrator must also pass closeHospitals: true (the hospital’s account closes and its doctors lose access).',
   tags: ['Me'],
   permissions: ['data:delete:self'],
-  body: z.object({ password: z.string().min(1) }).strict(),
-  response: okResponse,
+  allowWithoutMfa: true,
+  body: z
+    .object({
+      password: z.string().min(1),
+      confirm: z.literal('DELETE', { message: 'Type DELETE to confirm' }),
+      code: z.string().trim().optional(),
+      recoveryCode: z.string().trim().optional(),
+      closeHospitals: z.boolean().default(false),
+    })
+    .strict(),
+  response: z.object({ ok: z.literal(true), hospitalsClosed: z.number(), requeued: z.number() }),
   handler: async ({ auth, body, req }) => {
     const user = await prisma.user.findUniqueOrThrow({ where: { id: auth.userId } });
     if (!(await verifyPassword(user.passwordHash, body.password))) throw badRequest('Password is incorrect');
-    await prisma.$transaction([
-      prisma.user.update({
-        where: { id: auth.userId },
-        data: {
-          status: 'DEACTIVATED',
-          email: `deleted+${auth.userId}@smartdoc.invalid`,
-          phone: null,
-          firstName: 'Deleted',
-          lastName: 'User',
-          passwordHash: null,
-          mfaSecretEnc: null,
-        },
-      }),
-      prisma.patientProfile.updateMany({
-        where: { userId: auth.userId },
-        data: { addressEnc: null, emergencyContactName: null, emergencyContactPhoneEnc: null, insuranceNumberEnc: null },
-      }),
-      prisma.consent.updateMany({ where: { patientId: auth.userId, revokedAt: null }, data: { revokedAt: new Date() } }),
-      prisma.deviceToken.deleteMany({ where: { userId: auth.userId } }),
-    ]);
-    await revokeAllForUser(auth.userId);
-    await audit(req, { action: 'data.delete', resourceType: 'user', resourceId: auth.userId, patientId: auth.userId });
-    return { ok: true as const };
+    await assertCanDelete(user, { closeHospitals: body.closeHospitals });
+    if (user.mfaEnabledAt && !(await verifySecondFactor(user, body))) throw badRequest('Enter a current authenticator code or a recovery code');
+    const r = await deleteOwnAccount(user, { closeHospitals: body.closeHospitals });
+    await audit(req, { action: 'data.delete', resourceType: 'user', resourceId: auth.userId, patientId: user.role === 'PATIENT' ? auth.userId : null, metadata: { role: user.role, ...r } });
+    return { ok: true as const, ...r };
   },
+});
+
+defineRoute(usersRouter, M, {
+  method: 'get',
+  path: '/delete-account',
+  summary: 'What deleting your account would do (for the confirmation dialog)',
+  tags: ['Me'],
+  permissions: ['data:delete:self'],
+  allowWithoutMfa: true,
+  response: z.object({
+    canDelete: z.boolean(),
+    blockedReason: z.string().nullable(),
+    needsSecondFactor: z.boolean(),
+    hospitals: z.array(z.object({ id: z.string(), name: z.string(), role: z.enum(['ADMIN', 'DOCTOR']) })),
+    soleAdminOf: z.array(z.object({ id: z.string(), name: z.string(), doctors: z.number() })),
+    openConsultations: z.number(),
+  }),
+  handler: async ({ auth }) => deletionPreview(await prisma.user.findUniqueOrThrow({ where: { id: auth.userId } })),
 });
 
 // ─── Devices & notifications ────────────────────────────────────────────────

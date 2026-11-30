@@ -3797,7 +3797,7 @@
     },
     "/api/v1/me/delete-account": {
       "post": {
-        "summary": "Delete your account. Personal details are erased; clinical records are kept only as long as the law requires.",
+        "summary": "Delete your account. Needs your password, a second factor if two-step verification is on, and confirm: \"DELETE\". A hospital’s only administrator must also pass closeHospitals: true (the hospital’s account closes and its doctors lose access).",
         "tags": [
           "Me"
         ],
@@ -3815,10 +3815,27 @@
                   "password": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "confirm": {
+                    "type": "string",
+                    "enum": [
+                      "DELETE"
+                    ]
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "recoveryCode": {
+                    "type": "string"
+                  },
+                  "closeHospitals": {
+                    "type": "boolean",
+                    "default": false
                   }
                 },
                 "required": [
-                  "password"
+                  "password",
+                  "confirm"
                 ],
                 "additionalProperties": false
               }
@@ -3838,10 +3855,123 @@
                       "enum": [
                         true
                       ]
+                    },
+                    "hospitalsClosed": {
+                      "type": "number"
+                    },
+                    "requeued": {
+                      "type": "number"
                     }
                   },
                   "required": [
-                    "ok"
+                    "ok",
+                    "hospitalsClosed",
+                    "requeued"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      },
+      "get": {
+        "summary": "What deleting your account would do (for the confirmation dialog)",
+        "tags": [
+          "Me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "canDelete": {
+                      "type": "boolean"
+                    },
+                    "blockedReason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "needsSecondFactor": {
+                      "type": "boolean"
+                    },
+                    "hospitals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "ADMIN",
+                              "DOCTOR"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "role"
+                        ]
+                      }
+                    },
+                    "soleAdminOf": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "doctors": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "doctors"
+                        ]
+                      }
+                    },
+                    "openConsultations": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "canDelete",
+                    "blockedReason",
+                    "needsSecondFactor",
+                    "hospitals",
+                    "soleAdminOf",
+                    "openConsultations"
                   ]
                 }
               }
@@ -6111,6 +6241,107 @@
                   "required": [
                     "items",
                     "total"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/hospitals/{hospitalId}/close": {
+      "post": {
+        "summary": "Close the hospital’s SmartDoc account. All its doctors and administrators lose access through it; open cases go to other doctors; patients’ consent ends. Confirm by typing the hospital’s name, with your password (and a code if you use two-step verification).",
+        "tags": [
+          "Hospitals"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "hospitalId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirmName": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "recoveryCode": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "confirmName",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "doctorsRemoved": {
+                      "type": "number"
+                    },
+                    "adminAccountsClosed": {
+                      "type": "number"
+                    },
+                    "requeued": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "doctorsRemoved",
+                    "adminAccountsClosed",
+                    "requeued"
                   ]
                 }
               }
@@ -12158,7 +12389,7 @@
     },
     "/api/v1/admin/users/{id}/delete": {
       "post": {
-        "summary": "Delete an account: personal details are erased and the user is signed out (admins cannot delete admins or the super admin)",
+        "summary": "Delete an account: personal details are erased and the user is signed out (admins cannot delete admins or the super admin). A hospital’s only administrator can only be deleted together with the hospital (closeHospitals).",
         "tags": [
           "Admin"
         ],
@@ -12188,6 +12419,10 @@
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 500
+                  },
+                  "closeHospitals": {
+                    "type": "boolean",
+                    "default": false
                   }
                 },
                 "required": [
@@ -13646,6 +13881,94 @@
                   "required": [
                     "ok",
                     "sessionsEnded"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/hospitals/{id}/close": {
+      "post": {
+        "summary": "Close a hospital’s SmartDoc account (e.g. fraud or a closure request). Every doctor and administrator loses access through it.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "doctorsRemoved": {
+                      "type": "number"
+                    },
+                    "adminAccountsClosed": {
+                      "type": "number"
+                    },
+                    "requeued": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "doctorsRemoved",
+                    "adminAccountsClosed",
+                    "requeued"
                   ]
                 }
               }

@@ -71,6 +71,7 @@ const SELF: Permission[] = [
   'notifications:read:self',
   'devices:manage:self',
   'data:export:self',
+  'data:delete:self', // everyone can delete their own account (the super admin is refused in the handler)
 ];
 
 export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
@@ -78,7 +79,6 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     ...SELF,
     'medical-history:manage:self',
     'consent:manage:self',
-    'data:delete:self',
     'encounters:create',
     'encounters:read',
     'encounters:message',

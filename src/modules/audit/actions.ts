@@ -15,6 +15,8 @@ const LABELS: Record<string, string> = {
   'auth.password.change': 'Changed password',
   'invite.accepted': 'Accepted hospital invitation',
   'invite.joined': 'Joined a hospital with an existing account',
+  'hospital.close': 'Closed the hospital’s SmartDoc account',
+  'admin.hospital.close': 'SmartDoc closed a hospital’s account',
   'support.ticket.create': 'Opened a support request',
   'support.contact.create': 'Sent the contact form',
   'support.ticket.reply': 'Replied on a support request',

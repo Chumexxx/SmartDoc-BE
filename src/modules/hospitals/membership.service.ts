@@ -14,13 +14,13 @@ import { requeueEncounter } from '../handoffs/handoff.service.js';
  *  - if it was their last hospital they go off duty and can't take cases until another hospital adds them.
  * Licence verification belongs to the doctor, so it carries over when they join another hospital.
  */
-export async function endMembership(opts: { hospitalId: string; userId: string; by: MembershipEndedBy; actorId: string; reason: string | null }) {
+export async function endMembership(opts: { hospitalId: string; userId: string; by: MembershipEndedBy; actorId: string; reason: string | null; hospitalClosing?: boolean }) {
   const m = await prisma.hospitalMembership.findUnique({
     where: { userId_hospitalId: { userId: opts.userId, hospitalId: opts.hospitalId } },
     include: { hospital: { select: { name: true } }, user: { select: { email: true, firstName: true } } },
   });
   if (!m || !m.active) throw notFound('Active member');
-  if (m.role === 'ADMIN') {
+  if (m.role === 'ADMIN' && !opts.hospitalClosing) {
     const admins = await prisma.hospitalMembership.count({ where: { hospitalId: opts.hospitalId, role: 'ADMIN', active: true } });
     if (admins <= 1) throw badRequest('A hospital needs at least one administrator. Invite another administrator first.');
   }
@@ -41,12 +41,15 @@ export async function endMembership(opts: { hospitalId: string; userId: string; 
         OR: [{ hospitalId: opts.hospitalId }, ...(stillAt ? [] : [{ hospitalId: null }])],
       },
     });
-    for (const e of open) await requeueEncounter(e, e.hospitalId ?? opts.hospitalId);
+    // A closing hospital has no doctors left to take the case: send it to everyone on duty.
+    for (const e of open) await requeueEncounter(e, opts.hospitalClosing ? null : (e.hospitalId ?? opts.hospitalId));
     requeued = open.length;
   }
 
   // Tell the other side.
-  if (opts.by === 'HOSPITAL' || opts.by === 'ADMIN') {
+  if (opts.hospitalClosing) {
+    // closeHospital() tells everyone once.
+  } else if (opts.by === 'HOSPITAL' || opts.by === 'ADMIN') {
     await sendEmail({
       to: m.user.email,
       subject: `Your access to ${m.hospital.name} on SmartDoc has ended`,

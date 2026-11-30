@@ -63,7 +63,7 @@ export async function createHospital(verified = true) {
   const hospitalId = admin.memberships[0]!.hospitalId;
   if (verified) await prisma.hospital.update({ where: { id: hospitalId }, data: { verificationStatus: 'VERIFIED', consultationFeeKobo: 300000 } });
   const session = await loginWithMfa(adminEmail);
-  return { hospitalId, adminEmail, adminToken: session.token, adminId: admin.id };
+  return { hospitalId, adminEmail, adminToken: session.token, adminId: admin.id, adminSecret: session.secret };
 }
 
 /** Doctor who joined via the hospital's invite link. */
@@ -81,7 +81,7 @@ export async function createDoctor(hospital: { hospitalId: string; adminToken: s
     await api().post(`/api/v1/hospitals/${hospital.hospitalId}/doctors/${session.id}/verification`).set(bearer(hospital.adminToken)).send({ decision: 'VERIFIED' }).expect(200);
   }
   if (opts.onDuty) await api().post('/api/v1/doctors/me/duty').set(bearer(session.token)).send({ onDuty: true }).expect(200);
-  return { email, token: session.token, id: session.id };
+  return { email, token: session.token, id: session.id, secret: session.secret };
 }
 
 export async function createPlatformAdmin(role: 'ADMIN' | 'SUPER_ADMIN' = 'ADMIN') {

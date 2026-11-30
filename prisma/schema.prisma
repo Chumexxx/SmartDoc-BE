@@ -235,6 +235,10 @@ model Hospital {
   consultationFeeKobo   Int?
   verificationStatus    VerificationStatus @default(PENDING)
   verifiedAt            DateTime?
+  /// The hospital closed its SmartDoc account (or SmartDoc closed it). Every member's access ended at that moment.
+  closedAt              DateTime?
+  closedById            String?            @db.Uuid
+  closedReason          String?
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
 

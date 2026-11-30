@@ -7,6 +7,7 @@ import type { AuthContext } from '../../auth/middleware.js';
 import type { User } from '@prisma/client';
 import { revokeAllForUser } from '../../auth/tokens.js';
 import { clearMfa } from '../../auth/mfa.js';
+import { closeHospital, deleteOwnAccount } from '../users/deletion.service.js';
 import { MFA_REQUIRED_ROLES } from '../../auth/permissions.js';
 import { audit, verifyChain } from '../audit/audit.service.js';
 import { auditFilters, auditRowDto, queryAudit, toCsv } from '../audit/audit.query.js';
@@ -170,27 +171,17 @@ defineRoute(adminRouter, M, {
   ...base,
   method: 'post',
   path: '/users/:id/delete',
-  summary: 'Delete an account: personal details are erased and the user is signed out (admins cannot delete admins or the super admin)',
+  summary: 'Delete an account: personal details are erased and the user is signed out (admins cannot delete admins or the super admin). A hospital’s only administrator can only be deleted together with the hospital (closeHospitals).',
   permissions: ['admin:users:manage'],
   params: idParam,
-  body: z.object({ reason: z.string().trim().min(3).max(500) }).strict(),
+  body: z.object({ reason: z.string().trim().min(3).max(500), closeHospitals: z.boolean().default(false) }).strict(),
   response: okResponse,
   handler: async ({ auth, params, body, req }) => {
     const user = await prisma.user.findUnique({ where: { id: params.id } });
     if (!user || user.status === 'DEACTIVATED') throw notFound('User');
     assertCanManage(auth, user);
-    await prisma.$transaction([
-      prisma.user.update({
-        where: { id: user.id },
-        data: { status: 'DEACTIVATED', email: `deleted+${user.id}@smartdoc.invalid`, phone: null, firstName: 'Deleted', lastName: 'User', passwordHash: null, mfaSecretEnc: null, mfaEnabledAt: null },
-      }),
-      prisma.patientProfile.updateMany({ where: { userId: user.id }, data: { addressEnc: null, emergencyContactName: null, emergencyContactPhoneEnc: null, insuranceNumberEnc: null } }),
-      prisma.doctorProfile.updateMany({ where: { userId: user.id }, data: { onDuty: false } }),
-      prisma.hospitalMembership.updateMany({ where: { userId: user.id }, data: { active: false } }),
-      prisma.deviceToken.deleteMany({ where: { userId: user.id } }),
-    ]);
-    await revokeAllForUser(user.id);
-    await audit(req, { action: 'admin.user.delete', resourceType: 'user', resourceId: user.id, metadata: { reason: body.reason, previousRole: user.role } });
+    const r = await deleteOwnAccount(user, { closeHospitals: body.closeHospitals });
+    await audit(req, { action: 'admin.user.delete', resourceType: 'user', resourceId: user.id, metadata: { reason: body.reason, previousRole: user.role, ...r } });
     return { ok: true as const };
   },
 });
@@ -292,6 +283,7 @@ defineRoute(adminRouter, M, {
   handler: async ({ params, body, req }) => {
     const h = await prisma.hospital.findUnique({ where: { id: params.id }, include: { memberships: { where: { role: 'ADMIN' }, include: { user: true } } } });
     if (!h) throw notFound('Hospital');
+    if (h.closedAt) throw badRequest('This hospital closed its SmartDoc account. It needs to register again.');
     await prisma.hospital.update({ where: { id: h.id }, data: { verificationStatus: body.decision, verifiedAt: body.decision === 'VERIFIED' ? new Date() : null } });
     for (const m of h.memberships) {
       await sendEmail({
@@ -503,5 +495,21 @@ defineRoute(adminRouter, M, {
     await revokeAllForUser(user.id);
     await audit(req, { action: 'admin.user.sign_out', resourceType: 'user', resourceId: user.id, metadata: { reason: body.reason, sessionsEnded: live } });
     return { ok: true as const, sessionsEnded: live };
+  },
+});
+
+defineRoute(adminRouter, M, {
+  ...base,
+  method: 'post',
+  path: '/hospitals/:id/close',
+  summary: 'Close a hospital’s SmartDoc account (e.g. fraud or a closure request). Every doctor and administrator loses access through it.',
+  permissions: ['admin:hospitals:verify'],
+  params: idParam,
+  body: z.object({ reason: z.string().trim().min(3).max(500) }).strict(),
+  response: z.object({ ok: z.literal(true), doctorsRemoved: z.number(), adminAccountsClosed: z.number(), requeued: z.number() }),
+  handler: async ({ auth, params, body, req }) => {
+    const r = await closeHospital(params.id, auth.userId, 'ADMIN', body.reason);
+    await audit(req, { action: 'admin.hospital.close', resourceType: 'hospital', resourceId: params.id, metadata: { reason: body.reason, ...r } });
+    return { ok: true as const, ...r };
   },
 });
