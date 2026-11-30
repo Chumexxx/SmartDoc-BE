@@ -17,5 +17,5 @@
     "types": ["node"]
   },
   "include": ["src", "tests", "vitest.config.ts"],
-  "exclude": ["node_modules", "dist", "legacy"]
+  "exclude": ["node_modules", "dist"]
 }
