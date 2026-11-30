@@ -18,6 +18,7 @@ enum Role {
   HOSPITAL_ADMIN
   HOSPITAL_STAFF
   PLATFORM_ADMIN
+  SUPER_ADMIN // seeded from the server CLI only; the only role that can create or remove platform admins
 }
 
 enum UserStatus {
@@ -41,6 +42,8 @@ model User {
   phone             String?    @unique
   passwordHash      String?
   role              Role
+  /// Role held before promotion to PLATFORM_ADMIN, restored on demotion
+  roleBeforeAdmin   Role?
   status            UserStatus @default(PENDING)
   firstName         String
   lastName          String

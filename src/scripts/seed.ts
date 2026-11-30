@@ -45,11 +45,34 @@ async function main() {
     },
   });
 
+  // One super admin per database; a platform admin the super admin "promoted" so both consoles can be tried.
+  const superSecret = authenticator.generateSecret(20);
+  const platformSecret = authenticator.generateSecret(20);
+  const existingSuper = await prisma.user.findFirst({ where: { role: 'SUPER_ADMIN', status: 'ACTIVE' } });
+  const superAdmin =
+    existingSuper ??
+    (await prisma.user.create({ data: { ...base, email: `super.${tag}@demo.smartdoc.ng`, role: 'SUPER_ADMIN', firstName: 'Ngozi', lastName: 'Eze', mfaSecretEnc: encrypt(superSecret), mfaEnabledAt: new Date() } }));
+  const platformAdmin = await prisma.user.create({
+    data: { ...base, email: `platform.${tag}@demo.smartdoc.ng`, role: 'PLATFORM_ADMIN', roleBeforeAdmin: 'PATIENT', firstName: 'Tunde', lastName: 'Bakare', mfaSecretEnc: encrypt(platformSecret), mfaEnabledAt: new Date() },
+  });
+
   writeFileSync(
     '.seed-credentials.json',
-    JSON.stringify({ password, hospital: hospital.name, patient: patient.email, doctor: { email: doctor.email, totpSecret: doctorSecret }, hospitalAdmin: { email: admin.email, totpSecret: adminSecret } }, null, 2),
+    JSON.stringify(
+      {
+        password,
+        hospital: hospital.name,
+        patient: patient.email,
+        doctor: { email: doctor.email, totpSecret: doctorSecret },
+        hospitalAdmin: { email: admin.email, totpSecret: adminSecret },
+        superAdmin: existingSuper ? { email: superAdmin.email, note: 'already existed — use its original credentials' } : { email: superAdmin.email, totpSecret: superSecret },
+        platformAdmin: { email: platformAdmin.email, totpSecret: platformSecret },
+      },
+      null,
+      2,
+    ),
   );
-  console.log('Seeded demo hospital, admin, doctor and patient. Logins are in .seed-credentials.json');
+  console.log('Seeded demo hospital, hospital admin, doctor, patient, super admin and platform admin. Logins are in .seed-credentials.json');
 }
 
 main()

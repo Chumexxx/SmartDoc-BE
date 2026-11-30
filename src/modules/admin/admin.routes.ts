@@ -2,20 +2,34 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
 import { defineRoute, idParam, okResponse, pageQuery, paginate } from '../../lib/route.js';
-import { badRequest, notFound } from '../../lib/errors.js';
+import { badRequest, forbidden, notFound } from '../../lib/errors.js';
+import type { AuthContext } from '../../auth/middleware.js';
+import type { User } from '@prisma/client';
 import { revokeAllForUser } from '../../auth/tokens.js';
 import { audit } from '../audit/audit.service.js';
 import { sendEmail } from '../../integrations/email.js';
 import { roleEnum } from '../users/user.dto.js';
 
 /**
- * Platform administration. Every route here requires the PLATFORM_ADMIN role, a session that passed
+ * Platform administration. Every route here requires the PLATFORM_ADMIN or SUPER_ADMIN role, a session that passed
  * MFA, and (if configured) a request from ADMIN_IP_ALLOWLIST. Admins manage accounts and
  * verification; they cannot read clinical content.
  */
 export const adminRouter = Router();
 const M = '/admin';
 const base = { tags: ['Admin'], admin: true as const };
+
+/**
+ * Who may act on whom:
+ *  - nobody can suspend, delete or reset the super admin through the API (it is managed from the server CLI)
+ *  - only the super admin can act on platform admins
+ *  - nobody acts on themselves
+ */
+function assertCanManage(actor: AuthContext, target: Pick<User, 'id' | 'role'>) {
+  if (target.id === actor.userId) throw badRequest('You cannot do this to your own account');
+  if (target.role === 'SUPER_ADMIN') throw forbidden('The super admin account cannot be changed from the admin console');
+  if (target.role === 'PLATFORM_ADMIN' && actor.role !== 'SUPER_ADMIN') throw forbidden('Only the super admin can manage administrators');
+}
 
 defineRoute(adminRouter, M, {
   ...base,
@@ -115,9 +129,9 @@ defineRoute(adminRouter, M, {
   body: z.object({ status: z.enum(['ACTIVE', 'SUSPENDED']), reason: z.string().trim().min(3).max(500) }).strict(),
   response: okResponse,
   handler: async ({ auth, params, body, req }) => {
-    if (params.id === auth.userId) throw badRequest('You cannot change your own status');
     const user = await prisma.user.findUnique({ where: { id: params.id } });
     if (!user || user.status === 'DEACTIVATED') throw notFound('User');
+    assertCanManage(auth, user);
     await prisma.user.update({ where: { id: user.id }, data: { status: body.status } });
     if (body.status === 'SUSPENDED') {
       await revokeAllForUser(user.id);
@@ -137,13 +151,94 @@ defineRoute(adminRouter, M, {
   params: idParam,
   body: z.object({ reason: z.string().trim().min(3).max(500) }).strict(),
   response: okResponse,
-  handler: async ({ params, body, req }) => {
+  handler: async ({ auth, params, body, req }) => {
     const user = await prisma.user.findUnique({ where: { id: params.id } });
     if (!user) throw notFound('User');
+    assertCanManage(auth, user);
     await prisma.user.update({ where: { id: user.id }, data: { mfaEnabledAt: null, mfaSecretEnc: null } });
     await revokeAllForUser(user.id);
     await sendEmail({ to: user.email, subject: 'Your SmartDoc two-factor authentication was reset', text: `Hi ${user.firstName},\n\nAn administrator reset two-factor authentication on your account. You'll be asked to set it up again when you next sign in.\n\nIf you didn't ask for this, contact support immediately.` });
     await audit(req, { action: 'admin.user.reset_mfa', resourceType: 'user', resourceId: user.id, metadata: { reason: body.reason } });
+    return { ok: true as const };
+  },
+});
+
+defineRoute(adminRouter, M, {
+  ...base,
+  method: 'post',
+  path: '/users/:id/delete',
+  summary: 'Delete an account: personal details are erased and the user is signed out (admins cannot delete admins or the super admin)',
+  permissions: ['admin:users:manage'],
+  params: idParam,
+  body: z.object({ reason: z.string().trim().min(3).max(500) }).strict(),
+  response: okResponse,
+  handler: async ({ auth, params, body, req }) => {
+    const user = await prisma.user.findUnique({ where: { id: params.id } });
+    if (!user || user.status === 'DEACTIVATED') throw notFound('User');
+    assertCanManage(auth, user);
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id: user.id },
+        data: { status: 'DEACTIVATED', email: `deleted+${user.id}@smartdoc.invalid`, phone: null, firstName: 'Deleted', lastName: 'User', passwordHash: null, mfaSecretEnc: null, mfaEnabledAt: null },
+      }),
+      prisma.patientProfile.updateMany({ where: { userId: user.id }, data: { addressEnc: null, emergencyContactName: null, emergencyContactPhoneEnc: null, insuranceNumberEnc: null } }),
+      prisma.doctorProfile.updateMany({ where: { userId: user.id }, data: { onDuty: false } }),
+      prisma.hospitalMembership.updateMany({ where: { userId: user.id }, data: { active: false } }),
+      prisma.deviceToken.deleteMany({ where: { userId: user.id } }),
+    ]);
+    await revokeAllForUser(user.id);
+    await audit(req, { action: 'admin.user.delete', resourceType: 'user', resourceId: user.id, metadata: { reason: body.reason, previousRole: user.role } });
+    return { ok: true as const };
+  },
+});
+
+defineRoute(adminRouter, M, {
+  ...base,
+  method: 'post',
+  path: '/users/:id/promote',
+  summary: 'Make an existing user a platform administrator (super admin only)',
+  permissions: ['admin:admins:manage'],
+  params: idParam,
+  body: z.object({ reason: z.string().trim().min(3).max(500) }).strict(),
+  response: okResponse,
+  handler: async ({ auth, params, body, req }) => {
+    const user = await prisma.user.findUnique({ where: { id: params.id } });
+    if (!user || user.status !== 'ACTIVE' || !user.emailVerifiedAt) throw notFound('Active, verified user');
+    if (user.role === 'PLATFORM_ADMIN' || user.role === 'SUPER_ADMIN') throw badRequest('This user is already an administrator');
+    assertCanManage(auth, user);
+    await prisma.$transaction([
+      prisma.user.update({ where: { id: user.id }, data: { role: 'PLATFORM_ADMIN', roleBeforeAdmin: user.role } }),
+      prisma.doctorProfile.updateMany({ where: { userId: user.id }, data: { onDuty: false } }),
+    ]);
+    // Existing sessions carry the old role; force a fresh sign-in (and MFA enrolment) as an admin.
+    await revokeAllForUser(user.id);
+    await sendEmail({
+      to: user.email,
+      subject: 'You are now a SmartDoc administrator',
+      text: `Hi ${user.firstName},\n\nYou have been made a SmartDoc platform administrator. Sign in again; you'll be asked to set up two-step verification before you can use the admin console.\n\nIf you weren't expecting this, contact the SmartDoc super admin immediately.`,
+    });
+    await audit(req, { action: 'admin.user.promote', resourceType: 'user', resourceId: user.id, metadata: { reason: body.reason, fromRole: user.role } });
+    return { ok: true as const };
+  },
+});
+
+defineRoute(adminRouter, M, {
+  ...base,
+  method: 'post',
+  path: '/users/:id/demote',
+  summary: 'Remove a platform administrator, restoring their previous role (super admin only)',
+  permissions: ['admin:admins:manage'],
+  params: idParam,
+  body: z.object({ reason: z.string().trim().min(3).max(500) }).strict(),
+  response: okResponse,
+  handler: async ({ auth, params, body, req }) => {
+    const user = await prisma.user.findUnique({ where: { id: params.id } });
+    if (!user || user.role !== 'PLATFORM_ADMIN') throw notFound('Administrator');
+    assertCanManage(auth, user);
+    const restored = user.roleBeforeAdmin ?? 'PATIENT';
+    await prisma.user.update({ where: { id: user.id }, data: { role: restored, roleBeforeAdmin: null } });
+    await revokeAllForUser(user.id);
+    await audit(req, { action: 'admin.user.demote', resourceType: 'user', resourceId: user.id, metadata: { reason: body.reason, toRole: restored } });
     return { ok: true as const };
   },
 });

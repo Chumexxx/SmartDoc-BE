@@ -58,6 +58,7 @@ export const PERMISSIONS = [
   'admin:doctors:verify',
   'admin:audit:read',
   'admin:stats:read',
+  'admin:admins:manage', // promote / demote platform admins — super admin only
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -137,9 +138,21 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     'admin:audit:read',
     'admin:stats:read',
   ]),
+  SUPER_ADMIN: new Set<Permission>([
+    ...SELF,
+    'admin:users:read',
+    'admin:users:manage',
+    'admin:hospitals:verify',
+    'admin:doctors:verify',
+    'admin:audit:read',
+    'admin:stats:read',
+    'admin:admins:manage',
+  ]),
 };
 
 export const hasPermission = (role: Role, p: Permission) => ROLE_PERMISSIONS[role].has(p);
 
 /** Roles that handle other people's health data or run the platform must use MFA. */
-export const MFA_REQUIRED_ROLES: ReadonlySet<Role> = new Set<Role>(['DOCTOR', 'HOSPITAL_ADMIN', 'HOSPITAL_STAFF', 'PLATFORM_ADMIN']);
+export const MFA_REQUIRED_ROLES: ReadonlySet<Role> = new Set<Role>(['DOCTOR', 'HOSPITAL_ADMIN', 'HOSPITAL_STAFF', 'PLATFORM_ADMIN', 'SUPER_ADMIN']);
+
+export const ADMIN_ROLES: ReadonlySet<Role> = new Set<Role>(['PLATFORM_ADMIN', 'SUPER_ADMIN']);

@@ -15,11 +15,13 @@ npm run dev                       # http://localhost:4000, docs at /api/v1/opena
 npm test                          # needs TEST_DATABASE_URL (a separate database)
 ```
 
-Create the first platform administrator. This can only be done from the server; there is no public endpoint for it:
+Seed the single **super admin**. This can only be done from the server; there is no endpoint for it:
 
 ```bash
-SMARTDOC_ADMIN_PASSWORD='…' npm run admin:create -- --email ops@example.ng --first Ada --last Obi
+SMARTDOC_SUPERADMIN_PASSWORD='…' npm run superadmin:create -- --email owner@example.ng --first Ada --last Obi
 ```
+
+The super admin then promotes existing, verified users to platform admin from the admin console (and can demote them again). Platform admins manage patients, doctors and hospitals, but they cannot create other admins, act on other admins, or suspend, reset or delete the super admin.
 
 The app still runs if these keys are missing:
 
@@ -50,7 +52,7 @@ The app still runs if these keys are missing:
 
 - **Access control:** each role maps to a set of permissions in `src/auth/permissions.ts`. Every route declares the permissions it needs through `defineRoute`, and authentication is required unless a route is explicitly marked `public`.
 - **Record-level checks** in `src/auth/policies.ts`. A doctor sees a patient only through an encounter (assigned, or offered in their queue). A hospital sees a patient only with that patient's consent. Platform admins get no clinical access.
-- **Admin routes** (`/admin/*`) need the `PLATFORM_ADMIN` role plus MFA, and optionally an IP allowlist. Admin accounts can only be created with the CLI.
+- **Admin routes** (`/admin/*`) need the `PLATFORM_ADMIN` or `SUPER_ADMIN` role plus MFA, and optionally an IP allowlist. The one super admin is seeded with the CLI; only the super admin can promote or demote admins.
 - **MFA (TOTP)** is mandatory for doctors, hospital staff and admins. Without it, a session can only reach MFA setup.
 - **Passwords and sessions:**
   - argon2id password hashes.
