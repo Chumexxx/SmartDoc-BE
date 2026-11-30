@@ -54,7 +54,7 @@ export function verifyPurposeToken(token: string, purpose: string): string {
   }
 }
 
-interface SessionMeta {
+export interface SessionMeta {
   userAgent?: string | undefined;
   ip?: string | undefined;
 }
