@@ -4,7 +4,6 @@ The backend for SmartDoc. Patients describe how they feel to an AI assistant in 
 
 **Stack:** Node.js, Express 5, TypeScript, PostgreSQL (Prisma), Socket.IO, pg-boss (Postgres-backed jobs), Claude (Anthropic), LiveKit, Paystack.
 
-> The old JavaScript/MongoDB implementation is kept in `legacy/` for reference only. It is not used.
 
 ## Quick start
 
