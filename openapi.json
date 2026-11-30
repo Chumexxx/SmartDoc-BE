@@ -8660,476 +8660,6 @@
         }
       }
     },
-    "/api/v1/clinical/patients/{id}": {
-      "get": {
-        "summary": "A patient’s record (only for clinicians with a care relationship or consent)",
-        "tags": [
-          "Clinical"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "patient": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "firstName": {
-                          "type": "string"
-                        },
-                        "lastName": {
-                          "type": "string"
-                        },
-                        "role": {
-                          "type": "string",
-                          "enum": [
-                            "PATIENT",
-                            "DOCTOR",
-                            "HOSPITAL_ADMIN",
-                            "HOSPITAL_STAFF",
-                            "PLATFORM_ADMIN",
-                            "SUPER_ADMIN"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "firstName",
-                        "lastName",
-                        "role"
-                      ]
-                    },
-                    "profile": {
-                      "type": [
-                        "object",
-                        "null"
-                      ],
-                      "properties": {
-                        "dateOfBirth": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "ageYears": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        },
-                        "sex": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "enum": [
-                            "MALE",
-                            "FEMALE",
-                            "INTERSEX",
-                            "UNDISCLOSED",
-                            null
-                          ]
-                        },
-                        "bloodGroup": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "genotype": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "enum": [
-                            "AA",
-                            "AS",
-                            "AC",
-                            "SS",
-                            "SC",
-                            "UNKNOWN",
-                            null
-                          ]
-                        },
-                        "heightCm": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        },
-                        "weightKg": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        },
-                        "address": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "state": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "lga": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "emergencyContactName": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "emergencyContactPhone": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "emergencyContactRelation": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "insuranceProvider": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "insuranceNumber": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "preferredHospitalId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "allergies": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string"
-                              },
-                              "substance": {
-                                "type": "string"
-                              },
-                              "reaction": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              },
-                              "severity": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "substance",
-                              "reaction",
-                              "severity"
-                            ]
-                          }
-                        },
-                        "medications": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "dose": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              },
-                              "frequency": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              },
-                              "active": {
-                                "type": "boolean"
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "name",
-                              "dose",
-                              "frequency",
-                              "active"
-                            ]
-                          }
-                        },
-                        "conditions": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "diagnosedAt": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              },
-                              "notes": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "name",
-                              "diagnosedAt",
-                              "notes"
-                            ]
-                          }
-                        }
-                      },
-                      "required": [
-                        "dateOfBirth",
-                        "ageYears",
-                        "sex",
-                        "bloodGroup",
-                        "genotype",
-                        "heightCm",
-                        "weightKg",
-                        "address",
-                        "state",
-                        "lga",
-                        "emergencyContactName",
-                        "emergencyContactPhone",
-                        "emergencyContactRelation",
-                        "insuranceProvider",
-                        "insuranceNumber",
-                        "preferredHospitalId",
-                        "allergies",
-                        "medications",
-                        "conditions"
-                      ]
-                    },
-                    "encounters": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "title": {
-                            "type": "string"
-                          },
-                          "status": {
-                            "type": "string",
-                            "enum": [
-                              "AI_INTAKE",
-                              "AWAITING_DOCTOR",
-                              "AWAITING_PAYMENT",
-                              "WITH_DOCTOR",
-                              "CLOSED"
-                            ]
-                          },
-                          "triageLevel": {
-                            "type": [
-                              "string",
-                              "null"
-                            ],
-                            "enum": [
-                              "RED",
-                              "ORANGE",
-                              "YELLOW",
-                              "GREEN",
-                              null
-                            ]
-                          },
-                          "chiefComplaint": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "language": {
-                            "type": "string",
-                            "enum": [
-                              "en",
-                              "pcm",
-                              "yo",
-                              "ha",
-                              "ig"
-                            ]
-                          },
-                          "patient": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string"
-                              },
-                              "firstName": {
-                                "type": "string"
-                              },
-                              "lastName": {
-                                "type": "string"
-                              },
-                              "role": {
-                                "type": "string",
-                                "enum": [
-                                  "PATIENT",
-                                  "DOCTOR",
-                                  "HOSPITAL_ADMIN",
-                                  "HOSPITAL_STAFF",
-                                  "PLATFORM_ADMIN",
-                                  "SUPER_ADMIN"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "firstName",
-                              "lastName",
-                              "role"
-                            ]
-                          },
-                          "doctor": {
-                            "type": [
-                              "object",
-                              "null"
-                            ],
-                            "properties": {
-                              "id": {
-                                "type": "string"
-                              },
-                              "firstName": {
-                                "type": "string"
-                              },
-                              "lastName": {
-                                "type": "string"
-                              },
-                              "role": {
-                                "type": "string",
-                                "enum": [
-                                  "PATIENT",
-                                  "DOCTOR",
-                                  "HOSPITAL_ADMIN",
-                                  "HOSPITAL_STAFF",
-                                  "PLATFORM_ADMIN",
-                                  "SUPER_ADMIN"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "firstName",
-                              "lastName",
-                              "role"
-                            ]
-                          },
-                          "hospitalId": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "createdAt": {
-                            "type": "string"
-                          },
-                          "lastMessageAt": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "title",
-                          "status",
-                          "triageLevel",
-                          "chiefComplaint",
-                          "language",
-                          "patient",
-                          "doctor",
-                          "hospitalId",
-                          "createdAt",
-                          "lastMessageAt"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "patient",
-                    "profile",
-                    "encounters"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error"
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Not allowed"
-          }
-        }
-      }
-    },
     "/api/v1/clinical/encounters/{id}/prescriptions": {
       "post": {
         "summary": "Issue a prescription (assigned doctor, consultation in progress)",
@@ -9994,6 +9524,879 @@
                   },
                   "required": [
                     "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/patients": {
+      "get": {
+        "summary": "My patients: everyone you have treated, plus patients who shared their full record with your hospital",
+        "tags": [
+          "Clinical"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "firstName": {
+                        "type": "string"
+                      },
+                      "lastName": {
+                        "type": "string"
+                      },
+                      "ageYears": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "sex": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "basis": {
+                        "type": "string",
+                        "enum": [
+                          "SELF",
+                          "TREATING_DOCTOR",
+                          "PENDING_CASE",
+                          "HOSPITAL_CONSENT"
+                        ]
+                      },
+                      "lastSeenAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "lastTriageLevel": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "RED",
+                          "ORANGE",
+                          "YELLOW",
+                          "GREEN",
+                          null
+                        ]
+                      },
+                      "consultations": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "firstName",
+                      "lastName",
+                      "ageYears",
+                      "sex",
+                      "basis",
+                      "lastSeenAt",
+                      "lastTriageLevel",
+                      "consultations"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/patients/{id}": {
+      "get": {
+        "summary": "Pull a patient's full record: profile, history, consultations with handover notes and triage, prescriptions and appointments",
+        "tags": [
+          "Clinical"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "patient": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "firstName": {
+                          "type": "string"
+                        },
+                        "lastName": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "PATIENT",
+                            "DOCTOR",
+                            "HOSPITAL_ADMIN",
+                            "HOSPITAL_STAFF",
+                            "PLATFORM_ADMIN",
+                            "SUPER_ADMIN"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "firstName",
+                        "lastName",
+                        "role"
+                      ]
+                    },
+                    "basis": {
+                      "type": "string",
+                      "enum": [
+                        "SELF",
+                        "TREATING_DOCTOR",
+                        "PENDING_CASE",
+                        "HOSPITAL_CONSENT"
+                      ]
+                    },
+                    "basisLabel": {
+                      "type": "string"
+                    },
+                    "profile": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "dateOfBirth": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "ageYears": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "sex": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "MALE",
+                            "FEMALE",
+                            "INTERSEX",
+                            "UNDISCLOSED",
+                            null
+                          ]
+                        },
+                        "bloodGroup": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "genotype": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "AA",
+                            "AS",
+                            "AC",
+                            "SS",
+                            "SC",
+                            "UNKNOWN",
+                            null
+                          ]
+                        },
+                        "heightCm": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "weightKg": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "state": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "lga": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "emergencyContactName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "emergencyContactPhone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "emergencyContactRelation": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "insuranceProvider": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "insuranceNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "preferredHospitalId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "allergies": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "substance": {
+                                "type": "string"
+                              },
+                              "reaction": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "severity": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "substance",
+                              "reaction",
+                              "severity"
+                            ]
+                          }
+                        },
+                        "medications": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "dose": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "frequency": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "active": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "dose",
+                              "frequency",
+                              "active"
+                            ]
+                          }
+                        },
+                        "conditions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "diagnosedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "notes": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "diagnosedAt",
+                              "notes"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "dateOfBirth",
+                        "ageYears",
+                        "sex",
+                        "bloodGroup",
+                        "genotype",
+                        "heightCm",
+                        "weightKg",
+                        "address",
+                        "state",
+                        "lga",
+                        "emergencyContactName",
+                        "emergencyContactPhone",
+                        "emergencyContactRelation",
+                        "insuranceProvider",
+                        "insuranceNumber",
+                        "preferredHospitalId",
+                        "allergies",
+                        "medications",
+                        "conditions"
+                      ]
+                    },
+                    "encounters": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "AI_INTAKE",
+                              "AWAITING_DOCTOR",
+                              "AWAITING_PAYMENT",
+                              "WITH_DOCTOR",
+                              "CLOSED"
+                            ]
+                          },
+                          "triageLevel": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "RED",
+                              "ORANGE",
+                              "YELLOW",
+                              "GREEN",
+                              null
+                            ]
+                          },
+                          "chiefComplaint": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "language": {
+                            "type": "string",
+                            "enum": [
+                              "en",
+                              "pcm",
+                              "yo",
+                              "ha",
+                              "ig"
+                            ]
+                          },
+                          "patient": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "firstName": {
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "type": "string",
+                                "enum": [
+                                  "PATIENT",
+                                  "DOCTOR",
+                                  "HOSPITAL_ADMIN",
+                                  "HOSPITAL_STAFF",
+                                  "PLATFORM_ADMIN",
+                                  "SUPER_ADMIN"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "firstName",
+                              "lastName",
+                              "role"
+                            ]
+                          },
+                          "doctor": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "firstName": {
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "type": "string",
+                                "enum": [
+                                  "PATIENT",
+                                  "DOCTOR",
+                                  "HOSPITAL_ADMIN",
+                                  "HOSPITAL_STAFF",
+                                  "PLATFORM_ADMIN",
+                                  "SUPER_ADMIN"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "firstName",
+                              "lastName",
+                              "role"
+                            ]
+                          },
+                          "hospitalId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "lastMessageAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "summary": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "presenting_complaint": {
+                                "type": "string"
+                              },
+                              "history_of_presenting_complaint": {
+                                "type": "string"
+                              },
+                              "associated_symptoms": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "relevant_history": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "medications_and_remedies_taken": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "allergies": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "red_flags": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "gaps": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "suggested_questions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "presenting_complaint",
+                              "history_of_presenting_complaint",
+                              "associated_symptoms",
+                              "relevant_history",
+                              "medications_and_remedies_taken",
+                              "allergies",
+                              "red_flags",
+                              "gaps",
+                              "suggested_questions"
+                            ]
+                          },
+                          "summaryApproved": {
+                            "type": "boolean"
+                          },
+                          "triage": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "level": {
+                                  "type": "string",
+                                  "enum": [
+                                    "RED",
+                                    "ORANGE",
+                                    "YELLOW",
+                                    "GREEN"
+                                  ]
+                                },
+                                "redFlags": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "rationale": {
+                                  "type": "string"
+                                },
+                                "source": {
+                                  "type": "string"
+                                },
+                                "createdAt": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "level",
+                                "redFlags",
+                                "rationale",
+                                "source",
+                                "createdAt"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "status",
+                          "triageLevel",
+                          "chiefComplaint",
+                          "language",
+                          "patient",
+                          "doctor",
+                          "hospitalId",
+                          "createdAt",
+                          "lastMessageAt",
+                          "summary",
+                          "summaryApproved",
+                          "triage"
+                        ]
+                      }
+                    },
+                    "prescriptions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "encounterId": {
+                            "type": "string"
+                          },
+                          "doctor": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "firstName": {
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "type": "string",
+                                "enum": [
+                                  "PATIENT",
+                                  "DOCTOR",
+                                  "HOSPITAL_ADMIN",
+                                  "HOSPITAL_STAFF",
+                                  "PLATFORM_ADMIN",
+                                  "SUPER_ADMIN"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "firstName",
+                              "lastName",
+                              "role"
+                            ]
+                          },
+                          "issuedAt": {
+                            "type": "string"
+                          },
+                          "revokedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "notes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "drugName": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 150
+                                },
+                                "strength": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "dose": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "route": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "frequency": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "durationDays": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "instructions": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "id": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "drugName",
+                                "strength",
+                                "dose",
+                                "route",
+                                "frequency",
+                                "durationDays",
+                                "instructions",
+                                "id"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "encounterId",
+                          "doctor",
+                          "issuedAt",
+                          "revokedAt",
+                          "notes",
+                          "items"
+                        ]
+                      }
+                    },
+                    "appointments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "startsAt": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "doctorName": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "startsAt",
+                          "status",
+                          "doctorName",
+                          "reason"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "patient",
+                    "basis",
+                    "basisLabel",
+                    "profile",
+                    "encounters",
+                    "prescriptions",
+                    "appointments"
                   ]
                 }
               }

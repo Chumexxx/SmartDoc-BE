@@ -40,24 +40,29 @@ async function hasActiveConsent(patientId: string, hospitalIds: string[], fullRe
  *  - a doctor who is/was assigned to one of the patient's encounters
  *  - a doctor currently being asked to take a pending handoff for the patient (to decide whether to accept)
  *  - hospital staff/admins/doctors of a hospital the patient granted FULL_RECORD consent to
- * Platform admins are deliberately excluded.
+ * Doctors must have a VERIFIED licence for any of the doctor routes. Platform admins are deliberately excluded.
  */
-export async function canAccessPatient(auth: AuthContext, patientId: string): Promise<boolean> {
-  if (auth.userId === patientId) return true;
+export type PatientAccessBasis = 'SELF' | 'TREATING_DOCTOR' | 'PENDING_CASE' | 'HOSPITAL_CONSENT';
+
+export async function patientAccessBasis(auth: AuthContext, patientId: string): Promise<PatientAccessBasis | null> {
+  if (auth.userId === patientId) return 'SELF';
 
   if (auth.role === 'DOCTOR') {
-    const treated = await prisma.encounter.findFirst({
-      where: { patientId, doctorId: auth.userId },
-      select: { id: true },
-    });
-    if (treated) return true;
-    if (await isEligibleForPendingHandoff(auth.userId, { patientId })) return true;
+    const doctor = await prisma.doctorProfile.findUnique({ where: { userId: auth.userId }, select: { verificationStatus: true } });
+    if (doctor?.verificationStatus !== 'VERIFIED') return null;
+    const treated = await prisma.encounter.findFirst({ where: { patientId, doctorId: auth.userId }, select: { id: true } });
+    if (treated) return 'TREATING_DOCTOR';
+    if (await isEligibleForPendingHandoff(auth.userId, { patientId })) return 'PENDING_CASE';
   }
 
   if (auth.role === 'DOCTOR' || auth.role === 'HOSPITAL_ADMIN' || auth.role === 'HOSPITAL_STAFF') {
-    return hasActiveConsent(patientId, await activeHospitalIds(auth.userId), true);
+    if (await hasActiveConsent(patientId, await activeHospitalIds(auth.userId), true)) return 'HOSPITAL_CONSENT';
   }
-  return false;
+  return null;
+}
+
+export async function canAccessPatient(auth: AuthContext, patientId: string): Promise<boolean> {
+  return (await patientAccessBasis(auth, patientId)) !== null;
 }
 
 /** A verified, on-duty doctor may view encounters waiting in a queue they're eligible to serve. */
