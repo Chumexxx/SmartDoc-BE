@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { HospitalMembership, User, DoctorProfile, Hospital } from '@prisma/client';
 
 export const languageEnum = z.enum(['en', 'pcm', 'yo', 'ha', 'ig']);
-export const roleEnum = z.enum(['PATIENT', 'DOCTOR', 'HOSPITAL_ADMIN', 'HOSPITAL_STAFF', 'PLATFORM_ADMIN']);
+export const roleEnum = z.enum(['PATIENT', 'DOCTOR', 'HOSPITAL_ADMIN', 'HOSPITAL_STAFF', 'PLATFORM_ADMIN', 'SUPER_ADMIN']);
 
 export const membershipDto = z.object({
   hospitalId: z.string(),
