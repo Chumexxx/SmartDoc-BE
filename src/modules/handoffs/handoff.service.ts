@@ -140,6 +140,7 @@ export async function acceptHandoff(doctorId: string, encounterId: string) {
   const handoff = await prisma.handoff.findFirst({ where: { encounterId, status: { in: ['PENDING', 'ESCALATED'] } } });
   if (!handoff) throw notFound('Waiting case');
   const myHospitals = await hospitalIdsWhere(doctorId, ['DOCTOR']);
+  if (!myHospitals.length) throw forbidden('You need to be part of a hospital to take cases');
   if (handoff.targetHospitalId && !myHospitals.includes(handoff.targetHospitalId)) throw notFound('Waiting case');
 
   const won = await prisma.handoff.updateMany({
@@ -153,13 +154,15 @@ export async function acceptHandoff(doctorId: string, encounterId: string) {
   const hospital = hospitalId ? await prisma.hospital.findUnique({ where: { id: hospitalId } }) : null;
   const fee = hospital?.consultationFeeKobo ?? env.DEFAULT_CONSULTATION_FEE_KOBO;
   const emergency = handoff.triageLevel === 'RED';
-  const needsPayment = !emergency && fee > 0;
+  // A consultation passed on from another doctor keeps its payment (or emergency waiver): never charge twice.
+  const settled = await prisma.payment.findFirst({ where: { encounterId, status: { in: ['SUCCESS', 'WAIVED'] } }, select: { id: true } });
+  const needsPayment = !emergency && fee > 0 && !settled;
 
   await prisma.encounter.update({
     where: { id: encounterId },
     data: { doctorId, hospitalId, status: needsPayment ? 'AWAITING_PAYMENT' : 'WITH_DOCTOR' },
   });
-  if (emergency) {
+  if (emergency && !settled) {
     await prisma.payment.create({
       data: { userId: encounter.patientId, encounterId, amountKobo: fee, status: 'WAIVED', reference: `waived_${encounterId}` },
     });
@@ -181,4 +184,23 @@ export async function acceptHandoff(doctorId: string, encounterId: string) {
     data: { encounterId },
   }, { urgent: true });
   return { status: needsPayment ? ('AWAITING_PAYMENT' as const) : ('WITH_DOCTOR' as const), feeKobo: needsPayment ? fee : 0 };
+}
+
+/**
+ * The doctor on this consultation can no longer continue it (they left the hospital, or the hospital revoked their
+ * access). Put it straight back in the queue for the same hospital — an emergency goes to everyone on duty — so the
+ * patient isn't stranded, and tell them. Payment already made stays with the consultation.
+ */
+export async function requeueEncounter(encounter: Encounter, hospitalId: string | null) {
+  const level: TriageLevel = encounter.triageLevel ?? 'YELLOW';
+  const targetHospitalId = level === 'RED' ? null : hospitalId;
+  await prisma.$transaction([
+    prisma.encounter.update({ where: { id: encounter.id }, data: { doctorId: null, status: 'AWAITING_DOCTOR' } }),
+    prisma.handoff.create({ data: { encounterId: encounter.id, triageLevel: level, targetHospitalId, slaDeadline: deadline(level), reason: 'Previous doctor is no longer available' } }),
+  ]);
+  await systemMessage(encounter.id, 'Your doctor is no longer available for this consultation. We are connecting you to another doctor now; your history and any payment carry over.');
+  emitToEncounter(encounter.id, 'encounter:updated', { id: encounter.id, status: 'AWAITING_DOCTOR', doctorId: null });
+  await notify([encounter.patientId], { type: 'encounter.doctor_changed', title: 'Finding you another doctor', body: 'Your doctor is no longer available. Open SmartDoc to continue.', data: { encounterId: encounter.id } }, { urgent: true });
+  const alerted = await alertDoctors(encounter, level, targetHospitalId);
+  if (alerted === 0 && targetHospitalId) await alertDoctors(encounter, level, null);
 }

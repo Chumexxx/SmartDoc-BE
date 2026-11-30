@@ -13,13 +13,25 @@ export async function activeHospitalIds(userId: string): Promise<string[]> {
   return rows.map((r) => r.hospitalId);
 }
 
-export async function hospitalIdsWhere(userId: string, roles: ('ADMIN' | 'STAFF' | 'DOCTOR')[]) {
+export async function hospitalIdsWhere(userId: string, roles: ('ADMIN' | 'DOCTOR')[]) {
   const rows = await prisma.hospitalMembership.findMany({
     where: { userId, active: true, role: { in: roles } },
     select: { hospitalId: true },
   });
   return rows.map((r) => r.hospitalId);
 }
+
+/**
+ * Where a doctor works now, and hospitals they have left. Every doctor belongs to at least one hospital: with none
+ * active they can't see patients or take cases, and consultations from a hospital they left are off limits.
+ */
+export async function doctorHospitals(doctorId: string) {
+  const rows = await prisma.hospitalMembership.findMany({ where: { userId: doctorId, role: 'DOCTOR' }, select: { hospitalId: true, active: true } });
+  return { active: rows.filter((r) => r.active).map((r) => r.hospitalId), left: rows.filter((r) => !r.active).map((r) => r.hospitalId) };
+}
+
+/** Prisma filter: consultations not at a hospital the doctor has left. (Explicit null branch: NOT IN drops NULLs.) */
+const notAtHospitalsLeft = (left: string[]) => (left.length ? { OR: [{ hospitalId: null }, { hospitalId: { notIn: left } }] } : {});
 
 async function hasActiveConsent(patientId: string, hospitalIds: string[], fullRecord: boolean) {
   if (!hospitalIds.length) return false;
@@ -47,7 +59,8 @@ async function hasActiveConsent(patientId: string, hospitalIds: string[], fullRe
  *  - HOSPITAL_CONSENT  doctors/staff of a hospital the patient granted FULL_RECORD consent to (no expiry; the patient
  *                      withdraws it when they choose)
  *
- * When the care window ends, or a doctor leaves the hospital, access stops automatically.
+ * When the care window ends, or a doctor leaves (or is removed from) the hospital, access stops automatically: they lose
+ * care-team access there and their own consultations at that hospital. A doctor with no active hospital sees nothing.
  * Platform admins are deliberately excluded.
  */
 export type PatientAccessBasis = 'SELF' | 'TREATING_DOCTOR' | 'CARE_TEAM' | 'PENDING_CASE' | 'HOSPITAL_CONSENT';
@@ -75,11 +88,16 @@ export async function patientAccess(auth: AuthContext, patientId: string): Promi
     const doctor = await prisma.doctorProfile.findUnique({ where: { userId: auth.userId }, select: { verificationStatus: true } });
     if (doctor?.verificationStatus !== 'VERIFIED') return null;
 
-    const mine = await prisma.encounter.findMany({ where: { patientId, doctorId: auth.userId, ...inCareWindow() }, select: { status: true, closedAt: true } });
+    const { active: myHospitals, left } = await doctorHospitals(auth.userId);
+    if (!myHospitals.length) return null;
+
+    const mine = await prisma.encounter.findMany({
+      where: { patientId, doctorId: auth.userId, AND: [inCareWindow(), notAtHospitalsLeft(left)] },
+      select: { status: true, closedAt: true },
+    });
     if (mine.length) return { basis: 'TREATING_DOCTOR', until: accessEnds(mine) };
 
-    const myHospitals = await hospitalIdsWhere(auth.userId, ['DOCTOR']);
-    if (myHospitals.length) {
+    {
       const atMyHospital = await prisma.encounter.findMany({
         where: { patientId, hospitalId: { in: myHospitals }, ...inCareWindow() },
         select: { status: true, closedAt: true },
@@ -111,6 +129,7 @@ async function isEligibleForPendingHandoff(doctorId: string, where: { patientId?
   const doctor = await prisma.doctorProfile.findUnique({ where: { userId: doctorId }, select: { verificationStatus: true } });
   if (doctor?.verificationStatus !== 'VERIFIED') return false;
   const hospitalIds = await hospitalIdsWhere(doctorId, ['DOCTOR']);
+  if (!hospitalIds.length) return false; // a doctor with no hospital can't take cases
   const handoff = await prisma.handoff.findFirst({
     where: {
       status: { in: ['PENDING', 'ESCALATED'] },
@@ -131,7 +150,11 @@ async function isEligibleForPendingHandoff(doctorId: string, where: { patientId?
  */
 export async function canAccessEncounter(auth: AuthContext, encounter: Pick<Encounter, 'id' | 'patientId' | 'doctorId' | 'hospitalId'>) {
   if (encounter.patientId === auth.userId) return true;
-  if (encounter.doctorId && encounter.doctorId === auth.userId) return true;
+  if (encounter.doctorId && encounter.doctorId === auth.userId) {
+    if (auth.role !== 'DOCTOR') return true;
+    const { active, left } = await doctorHospitals(auth.userId);
+    if (active.length && !(encounter.hospitalId && left.includes(encounter.hospitalId))) return true;
+  }
   if (auth.role === 'DOCTOR' && !encounter.doctorId && (await isEligibleForPendingHandoff(auth.userId, { encounterId: encounter.id }))) {
     return true;
   }
@@ -159,7 +182,7 @@ export async function loadAccessibleEncounter(auth: AuthContext, id: string) {
   return encounter;
 }
 
-export async function assertHospitalRole(auth: AuthContext, hospitalId: string, roles: ('ADMIN' | 'STAFF' | 'DOCTOR')[]) {
+export async function assertHospitalRole(auth: AuthContext, hospitalId: string, roles: ('ADMIN' | 'DOCTOR')[]) {
   const ids = await hospitalIdsWhere(auth.userId, roles);
   if (!ids.includes(hospitalId)) throw notFound('Hospital');
 }

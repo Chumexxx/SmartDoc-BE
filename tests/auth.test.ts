@@ -100,7 +100,7 @@ describe('auth', () => {
     const h = await createHospital();
     // Fresh staff user without MFA
     const email = uniqueEmail('staff');
-    await api().post(`/api/v1/hospitals/${h.hospitalId}/invites`).set(bearer(h.adminToken)).send({ email, firstName: 'S', lastName: 'T', role: 'STAFF' }).expect(201);
+    await api().post(`/api/v1/hospitals/${h.hospitalId}/invites`).set(bearer(h.adminToken)).send({ email, firstName: 'S', lastName: 'T', role: 'ADMIN' }).expect(201);
     const token = [...sentEmails].reverse().find((m) => m.to === email)!.text.match(/\/invite\/([A-Za-z0-9_-]+)/)![1]!;
     await api().post(`/api/v1/auth/invites/${token}/accept`).send({ password: PASSWORD, acceptTerms: true }).expect(200);
     const s = await login(email);
@@ -116,7 +116,7 @@ describe('auth', () => {
   it('invite links work once', async () => {
     const h = await createHospital();
     const email = uniqueEmail('once');
-    await api().post(`/api/v1/hospitals/${h.hospitalId}/invites`).set(bearer(h.adminToken)).send({ email, firstName: 'O', lastName: 'N', role: 'STAFF' }).expect(201);
+    await api().post(`/api/v1/hospitals/${h.hospitalId}/invites`).set(bearer(h.adminToken)).send({ email, firstName: 'O', lastName: 'N', role: 'ADMIN' }).expect(201);
     const token = [...sentEmails].reverse().find((m) => m.to === email)!.text.match(/\/invite\/([A-Za-z0-9_-]+)/)![1]!;
     await api().post(`/api/v1/auth/invites/${token}/accept`).send({ password: PASSWORD, acceptTerms: true }).expect(200);
     await api().post(`/api/v1/auth/invites/${token}/accept`).send({ password: PASSWORD, acceptTerms: true }).expect(404);

@@ -5,6 +5,7 @@ import { defineRoute, idParam, okResponse } from '../../lib/route.js';
 import { badRequest, forbidden, notFound } from '../../lib/errors.js';
 import { audit } from '../audit/audit.service.js';
 import { hospitalIdsWhere } from '../../auth/policies.js';
+import { endMembership } from '../hospitals/membership.service.js';
 
 export const doctorsRouter = Router();
 const M = '/doctors';
@@ -155,5 +156,65 @@ defineRoute(doctorsRouter, M, {
   handler: async ({ auth, params }) => {
     const r = await prisma.availabilitySlot.deleteMany({ where: { id: params.id, doctorId: auth.userId } });
     if (!r.count) throw notFound('Slot');
+  },
+});
+
+// ─── The doctor's hospitals ─────────────────────────────────────────────────
+
+defineRoute(doctorsRouter, M, {
+  method: 'get',
+  path: '/me/hospitals',
+  summary: 'Hospitals you work at, and ones you have left (with when and why)',
+  tags: ['Doctors'],
+  permissions: ['duty:toggle:self'],
+  response: z.array(
+    z.object({
+      hospitalId: z.string(),
+      name: z.string(),
+      city: z.string().nullable(),
+      state: z.string().nullable(),
+      active: z.boolean(),
+      joinedAt: z.string(),
+      endedAt: z.string().nullable(),
+      endedBy: z.enum(['HOSPITAL', 'DOCTOR', 'ADMIN']).nullable(),
+      endReason: z.string().nullable(),
+      openConsultations: z.number(),
+    }),
+  ),
+  handler: async ({ auth }) => {
+    const rows = await prisma.hospitalMembership.findMany({
+      where: { userId: auth.userId, role: 'DOCTOR' },
+      include: { hospital: { select: { name: true, city: true, state: true } } },
+      orderBy: [{ active: 'desc' }, { joinedAt: 'desc' }],
+    });
+    const open = await prisma.encounter.groupBy({ by: ['hospitalId'], where: { doctorId: auth.userId, status: { in: ['WITH_DOCTOR', 'AWAITING_PAYMENT'] } }, _count: true });
+    return rows.map((m) => ({
+      hospitalId: m.hospitalId,
+      name: m.hospital.name,
+      city: m.hospital.city,
+      state: m.hospital.state,
+      active: m.active,
+      joinedAt: m.joinedAt.toISOString(),
+      endedAt: m.endedAt?.toISOString() ?? null,
+      endedBy: m.endedBy,
+      endReason: m.endReason,
+      openConsultations: m.active ? (open.find((o) => o.hospitalId === m.hospitalId)?._count ?? 0) : 0,
+    }));
+  },
+});
+
+defineRoute(doctorsRouter, M, {
+  method: 'post',
+  path: '/me/hospitals/:hospitalId/resign',
+  summary: 'Leave a hospital. Your open consultations there are passed to its other doctors; to return, the hospital invites you again.',
+  tags: ['Doctors'],
+  permissions: ['duty:toggle:self'],
+  params: z.object({ hospitalId: z.uuid() }),
+  body: z.object({ reason: z.string().trim().max(500).optional() }).strict(),
+  response: z.object({ ok: z.literal(true), requeued: z.number() }),
+  handler: async ({ auth, params, body, req }) => {
+    const r = await endMembership({ hospitalId: params.hospitalId, userId: auth.userId, by: 'DOCTOR', actorId: auth.userId, reason: body.reason ?? null });
+    await audit(req, { action: 'doctor.hospital.resign', resourceType: 'hospital', resourceId: params.hospitalId, metadata: { requeued: r.requeued } });
+    return { ok: true as const, requeued: r.requeued };
   },
 });

@@ -22,6 +22,8 @@ import { sendEmail } from '../../integrations/email.js';
 import { sha256 } from '../../lib/crypto.js';
 import { env } from '../../config/env.js';
 import { audit } from '../audit/audit.service.js';
+import { joinHospital } from '../hospitals/membership.service.js';
+import { notify } from '../notifications/notify.js';
 import { languageEnum, meDto, meInclude, toMeDto } from '../users/user.dto.js';
 
 export const authRouter = Router();
@@ -617,14 +619,16 @@ defineRoute(authRouter, M, {
   },
 });
 
-// ─── Invites (doctors / staff join a hospital) ─────────────────────────────
+// ─── Invites (doctors and administrators join a hospital) ─────────────────
 
 const inviteInfo = z.object({
   email: z.string(),
   firstName: z.string(),
   lastName: z.string(),
-  role: z.enum(['ADMIN', 'STAFF', 'DOCTOR']),
+  role: z.enum(['ADMIN', 'DOCTOR']),
   hospitalName: z.string(),
+  /** The invitee already has a SmartDoc account: they sign in and join instead of creating one */
+  accountExists: z.boolean(),
 });
 
 async function findLiveInvite(token: string) {
@@ -651,6 +655,7 @@ defineRoute(authRouter, M, {
       lastName: invite.lastName,
       role: invite.role,
       hospitalName: invite.hospital.name,
+      accountExists: !!(await prisma.user.findUnique({ where: { email: invite.email }, select: { id: true } })),
     };
   },
 });
@@ -676,10 +681,9 @@ defineRoute(authRouter, M, {
     if (invite.role === 'DOCTOR' && !body.mdcnLicenseNumber) throw badRequest('Your MDCN licence number is required');
 
     const existing = await prisma.user.findUnique({ where: { email: invite.email } });
-    if (existing) throw conflict('An account already exists for this email. Sign in, then ask the hospital to add you.');
+    if (existing) throw conflict('You already have a SmartDoc account. Sign in, then open the invitation link again to join.');
 
-    // Doctors get the DOCTOR role; everyone else at a hospital is a HOSPITAL user. Whether they manage the
-    // hospital (ADMIN) or are staff (STAFF) is the membership role, enforced per hospital.
+    // Doctors get the DOCTOR role; the people who run a hospital account are HOSPITAL users (membership ADMIN).
     const role = invite.role === 'DOCTOR' ? 'DOCTOR' : 'HOSPITAL';
     const user = await prisma.$transaction(async (tx) => {
       const u = await tx.user.create({
@@ -703,5 +707,29 @@ defineRoute(authRouter, M, {
     });
     await audit(req, { action: 'invite.accepted', resourceType: 'invite', resourceId: invite.id }, { userId: user.id, role: user.role });
     return { ok: true as const };
+  },
+});
+
+defineRoute(authRouter, M, {
+  method: 'post',
+  path: '/invites/:token/join',
+  summary: 'Join a hospital with the account you are signed in to (e.g. a doctor moving to, or adding, another hospital)',
+  tags: ['Auth'],
+  allowWithoutMfa: true,
+  params: z.object({ token: z.string().min(20).max(200) }),
+  response: z.object({ ok: z.literal(true), hospitalId: z.string(), hospitalName: z.string() }),
+  handler: async ({ auth, params, req }) => {
+    const invite = await findLiveInvite(params.token);
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: auth.userId } });
+    // 404 rather than 403: don't confirm the invite exists to someone it wasn't sent to.
+    if (user.email !== invite.email) throw notFound('Invitation');
+    if (invite.role === 'DOCTOR' && user.role !== 'DOCTOR') throw badRequest('This invitation is for a doctor account');
+    if (invite.role === 'ADMIN' && user.role !== 'HOSPITAL') throw badRequest('This invitation is for a hospital administrator account');
+    await joinHospital(user.id, invite.hospitalId, invite.role);
+    await prisma.invite.update({ where: { id: invite.id }, data: { acceptedAt: new Date() } });
+    await audit(req, { action: 'invite.joined', resourceType: 'invite', resourceId: invite.id, metadata: { hospitalId: invite.hospitalId } });
+    const admins = await prisma.hospitalMembership.findMany({ where: { hospitalId: invite.hospitalId, role: 'ADMIN', active: true, userId: { not: user.id } }, select: { userId: true } });
+    await notify(admins.map((a) => a.userId), { type: 'membership.joined', title: `${user.firstName} ${user.lastName} joined ${invite.hospital.name}`, body: invite.role === 'DOCTOR' ? 'They can now take your cases.' : 'They can now manage the hospital.', data: { hospitalId: invite.hospitalId } });
+    return { ok: true as const, hospitalId: invite.hospitalId, hospitalName: invite.hospital.name };
   },
 });

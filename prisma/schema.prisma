@@ -244,9 +244,14 @@ model Hospital {
 }
 
 enum MembershipRole {
-  ADMIN
-  STAFF
+  ADMIN // runs the hospital account (there can be more than one, each with their own login)
   DOCTOR
+}
+
+enum MembershipEndedBy {
+  HOSPITAL // the hospital revoked access
+  DOCTOR // the doctor resigned
+  ADMIN // SmartDoc removed it
 }
 
 model HospitalMembership {
@@ -257,6 +262,13 @@ model HospitalMembership {
   hospital   Hospital       @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
   role       MembershipRole
   active     Boolean        @default(true)
+  /// Latest time they (re)joined; createdAt is the first time
+  joinedAt   DateTime       @default(now())
+  endedAt    DateTime?
+  endedBy    MembershipEndedBy?
+  endedById  String?        @db.Uuid
+  /// Why access ended (shown to the doctor and the hospital)
+  endReason  String?
   createdAt  DateTime       @default(now())
 
   @@unique([userId, hospitalId])

@@ -8,7 +8,7 @@ export const roleEnum = z.enum(['PATIENT', 'DOCTOR', 'HOSPITAL', 'ADMIN', 'SUPER
 export const membershipDto = z.object({
   hospitalId: z.string(),
   hospitalName: z.string(),
-  role: z.enum(['ADMIN', 'STAFF', 'DOCTOR']),
+  role: z.enum(['ADMIN', 'DOCTOR']),
   hospitalVerified: z.boolean(),
 });
 

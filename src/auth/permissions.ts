@@ -107,10 +107,9 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     'calls:join',
     'appointments:manage',
   ]),
-  // Anyone who works for a hospital and isn't a doctor. WHAT they can do inside a given hospital is set by
-  // their membership there: managers (membership ADMIN) can change settings, invite people, verify doctors and
-  // read the hospital's audit trail; staff (membership STAFF) can monitor cases and consenting patients.
-  // Each hospital route checks the membership role (assertHospitalRole), so one platform role is enough.
+  // Whoever runs a hospital's account (membership ADMIN at that hospital; a hospital can have co-administrators).
+  // Hospitals have no separate staff role: their clinicians are doctors. Each hospital route checks the membership
+  // (assertHospitalRole), so a HOSPITAL user can only act on hospitals they administer.
   HOSPITAL: new Set<Permission>([
     ...SELF,
     'encounters:read',

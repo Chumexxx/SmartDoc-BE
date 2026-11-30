@@ -526,7 +526,6 @@
                                     "type": "string",
                                     "enum": [
                                       "ADMIN",
-                                      "STAFF",
                                       "DOCTOR"
                                     ]
                                   },
@@ -773,7 +772,6 @@
                                 "type": "string",
                                 "enum": [
                                   "ADMIN",
-                                  "STAFF",
                                   "DOCTOR"
                                 ]
                               },
@@ -1094,7 +1092,6 @@
                                 "type": "string",
                                 "enum": [
                                   "ADMIN",
-                                  "STAFF",
                                   "DOCTOR"
                                 ]
                               },
@@ -1580,7 +1577,6 @@
                                 "type": "string",
                                 "enum": [
                                   "ADMIN",
-                                  "STAFF",
                                   "DOCTOR"
                                 ]
                               },
@@ -1984,12 +1980,14 @@
                       "type": "string",
                       "enum": [
                         "ADMIN",
-                        "STAFF",
                         "DOCTOR"
                       ]
                     },
                     "hospitalName": {
                       "type": "string"
+                    },
+                    "accountExists": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -1997,7 +1995,8 @@
                     "firstName",
                     "lastName",
                     "role",
-                    "hospitalName"
+                    "hospitalName",
+                    "accountExists"
                   ]
                 }
               }
@@ -2096,6 +2095,71 @@
         }
       }
     },
+    "/api/v1/auth/invites/{token}/join": {
+      "post": {
+        "summary": "Join a hospital with the account you are signed in to (e.g. a doctor moving to, or adding, another hospital)",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 20,
+              "maxLength": 200
+            },
+            "required": true,
+            "name": "token",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "hospitalId": {
+                      "type": "string"
+                    },
+                    "hospitalName": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "hospitalId",
+                    "hospitalName"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
     "/api/v1/me": {
       "get": {
         "summary": "The signed-in user",
@@ -2186,7 +2250,6 @@
                             "type": "string",
                             "enum": [
                               "ADMIN",
-                              "STAFF",
                               "DOCTOR"
                             ]
                           },
@@ -2395,7 +2458,6 @@
                             "type": "string",
                             "enum": [
                               "ADMIN",
-                              "STAFF",
                               "DOCTOR"
                             ]
                           },
@@ -4645,7 +4707,7 @@
     },
     "/api/v1/hospitals/{hospitalId}/members": {
       "get": {
-        "summary": "Doctors and staff of the hospital",
+        "summary": "The hospital’s doctors and administrators, including people who have left (with when and why)",
         "tags": [
           "Hospitals"
         ],
@@ -4669,12 +4731,25 @@
               "type": "string",
               "enum": [
                 "ADMIN",
-                "STAFF",
                 "DOCTOR"
               ]
             },
             "required": false,
             "name": "role",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "former",
+                "all"
+              ],
+              "default": "all"
+            },
+            "required": false,
+            "name": "status",
             "in": "query"
           }
         ],
@@ -4704,12 +4779,44 @@
                         "type": "string",
                         "enum": [
                           "ADMIN",
-                          "STAFF",
                           "DOCTOR"
                         ]
                       },
                       "active": {
                         "type": "boolean"
+                      },
+                      "you": {
+                        "type": "boolean"
+                      },
+                      "joinedAt": {
+                        "type": "string"
+                      },
+                      "endedAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "endedBy": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "HOSPITAL",
+                          "DOCTOR",
+                          "ADMIN",
+                          null
+                        ]
+                      },
+                      "endReason": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "openConsultations": {
+                        "type": "number"
                       },
                       "doctor": {
                         "type": [
@@ -4753,6 +4860,12 @@
                       "email",
                       "role",
                       "active",
+                      "you",
+                      "joinedAt",
+                      "endedAt",
+                      "endedBy",
+                      "endReason",
+                      "openConsultations",
                       "doctor"
                     ]
                   }
@@ -4772,9 +4885,9 @@
         }
       }
     },
-    "/api/v1/hospitals/{hospitalId}/members/{userId}": {
-      "patch": {
-        "summary": "Activate or deactivate a member (deactivating signs them out everywhere)",
+    "/api/v1/hospitals/{hospitalId}/members/{userId}/revoke": {
+      "post": {
+        "summary": "End a doctor’s (or co-administrator’s) access to this hospital. Their open consultations go back to your queue. To take them back, invite them again.",
         "tags": [
           "Hospitals"
         ],
@@ -4809,12 +4922,14 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "active": {
-                    "type": "boolean"
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
                   }
                 },
                 "required": [
-                  "active"
+                  "reason"
                 ],
                 "additionalProperties": false
               }
@@ -4834,10 +4949,14 @@
                       "enum": [
                         true
                       ]
+                    },
+                    "requeued": {
+                      "type": "number"
                     }
                   },
                   "required": [
-                    "ok"
+                    "ok",
+                    "requeued"
                   ]
                 }
               }
@@ -4994,7 +5113,6 @@
                         "type": "string",
                         "enum": [
                           "ADMIN",
-                          "STAFF",
                           "DOCTOR"
                         ]
                       },
@@ -5037,7 +5155,7 @@
         }
       },
       "post": {
-        "summary": "Invite a doctor or staff member by email",
+        "summary": "Invite a doctor or another administrator by email (existing SmartDoc doctors join with their account)",
         "tags": [
           "Hospitals"
         ],
@@ -5082,7 +5200,6 @@
                     "type": "string",
                     "enum": [
                       "ADMIN",
-                      "STAFF",
                       "DOCTOR"
                     ],
                     "default": "DOCTOR"
@@ -6437,6 +6554,184 @@
         "responses": {
           "200": {
             "description": "Success"
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/doctors/me/hospitals": {
+      "get": {
+        "summary": "Hospitals you work at, and ones you have left (with when and why)",
+        "tags": [
+          "Doctors"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "hospitalId": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "city": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "active": {
+                        "type": "boolean"
+                      },
+                      "joinedAt": {
+                        "type": "string"
+                      },
+                      "endedAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "endedBy": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "HOSPITAL",
+                          "DOCTOR",
+                          "ADMIN",
+                          null
+                        ]
+                      },
+                      "endReason": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "openConsultations": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "hospitalId",
+                      "name",
+                      "city",
+                      "state",
+                      "active",
+                      "joinedAt",
+                      "endedAt",
+                      "endedBy",
+                      "endReason",
+                      "openConsultations"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/doctors/me/hospitals/{hospitalId}/resign": {
+      "post": {
+        "summary": "Leave a hospital. Your open consultations there are passed to its other doctors; to return, the hospital invites you again.",
+        "tags": [
+          "Doctors"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "hospitalId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "requeued": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "requeued"
+                  ]
+                }
+              }
+            }
           },
           "400": {
             "description": "Validation error"
@@ -13031,7 +13326,6 @@
                             "type": "string",
                             "enum": [
                               "ADMIN",
-                              "STAFF",
                               "DOCTOR"
                             ]
                           },

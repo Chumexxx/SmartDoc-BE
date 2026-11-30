@@ -58,7 +58,7 @@ npm run dev                 # http://localhost:4000 — spec at /api/v1/openapi.
 npm run db:seed
 ```
 
-This creates a verified hospital with a manager, a doctor, a patient and the admin accounts. It writes their logins and authenticator (TOTP) secrets to `.seed-credentials.json`, which is git-ignored. Add each TOTP secret to an authenticator app to sign in as staff.
+This creates hospitals with their administrators, doctors (one works at two hospitals), patients with consultation history, support tickets, help articles and the admin accounts. It writes their logins and authenticator (TOTP) secrets to `.seed-credentials.json`, which is git-ignored. Add each TOTP secret to an authenticator app to sign in as staff.
 
 ### The super admin
 
@@ -110,12 +110,12 @@ There are five platform roles. Inside a hospital, a membership role decides what
 | Role | Who | Can |
 |---|---|---|
 | `PATIENT` | Members of the public | Health checks, consultations, payments, appointments, prescriptions, their own record, consent, data export and deletion |
-| `DOCTOR` | MDCN-licensed doctors, verified by an admin | Queue, accept cases, chat and call, handover notes, prescribing, appointments, their patients' records |
-| `HOSPITAL` | Hospital people who aren't doctors | The hospital console. A **manager** (membership `ADMIN`) also invites staff, changes settings and fees, and reads the hospital's audit trail. **Staff** (membership `STAFF`) monitor cases and patients. |
+| `DOCTOR` | MDCN-licensed doctors, always part of at least one hospital (invite-only) | Queue, accept cases, chat and call, handover notes, prescribing, appointments, their patients' records; join other hospitals and resign |
+| `HOSPITAL` | Whoever runs the hospital's account (it can add co-administrators, each with their own login) | The hospital console: dashboard, cases, consenting patients, doctors (invite, verify, revoke access), settings and fees, the hospital's audit trail |
 | `ADMIN` | SmartDoc operations | Verification, accounts, analytics and the platform audit trail. No clinical content. |
 | `SUPER_ADMIN` | The platform owner (one account) | Everything an admin can do, plus promoting and demoting admins |
 
-Doctors, hospital users and admins must use two-step verification (TOTP) before they can do anything except set it up.
+Two-step verification (TOTP, with one-time recovery codes) is optional for everyone and recommended for doctors, hospitals and admins. `MFA_REQUIRED_ROLES` makes it mandatory for chosen roles.
 
 Permissions per role live in [`src/auth/permissions.ts`](src/auth/permissions.ts). For how hospitals, doctors and patients relate, see [docs/DATA_MODEL.md](docs/DATA_MODEL.md).
 
@@ -151,7 +151,7 @@ Within that window, a doctor sees the patient's **entire history from every hosp
 
 ## Admin console and analytics
 
-Everything under `/api/v1/admin/*` requires the `ADMIN` or `SUPER_ADMIN` role, a session that passed MFA, and (if configured) an allowed IP.
+Everything under `/api/v1/admin/*` requires the `ADMIN` or `SUPER_ADMIN` role, two-step verification where `MFA_REQUIRED_ROLES` requires it (set `ADMIN,SUPER_ADMIN` in production), and (if configured) an allowed IP.
 
 **Accounts and verification**
 - Hospital and MDCN licence verification, with the hospital's uploaded documents.
@@ -192,6 +192,7 @@ Sections are cached for 60 seconds. They return aggregates only; no patient can 
 
 - **Access control.** Each role maps to permissions. Every route declares what it needs through `defineRoute` ([`src/lib/route.ts`](src/lib/route.ts)), and authentication is required unless a route is explicitly marked `public`.
 - **Validation.** zod validates every input with strict DTOs, so clients can't set fields they shouldn't. For example, nobody can change their own role.
+- **Two-step verification:** authenticator codes are single-use; ten one-time recovery codes (keyed hashes); changing the authenticator, new recovery codes and turning it off all need the password plus a code, and each sends a security email; five wrong codes lock the account for 15 minutes.
 - **Sessions:**
   - argon2id password hashes;
   - 15-minute access tokens;
@@ -252,7 +253,8 @@ The suites cover:
 
 - the RBAC matrix (every route × every role);
 - record-level policies, including the care window and full-history access;
-- hospital manager vs staff;
+- hospital co-administrators, doctors revoked or resigning (cases re-queued, access cut), joining a second hospital;
+- two-step verification: single-use codes, recovery codes, change and turn off;
 - the super admin / admin hierarchy;
 - auth (refresh-token reuse, OTP lockout, MFA);
 - red flags in all five languages;

@@ -50,7 +50,7 @@ export function initRealtime(server: HttpServer) {
       if (doc?.verificationStatus === 'VERIFIED') await socket.join('doctors:pool');
     }
     if (auth.role === 'HOSPITAL' || auth.role === 'DOCTOR') {
-      for (const h of await hospitalIdsWhere(auth.userId, ['ADMIN', 'STAFF', 'DOCTOR'])) await socket.join(`hospital:${h}`);
+      for (const h of await hospitalIdsWhere(auth.userId, ['ADMIN', 'DOCTOR'])) await socket.join(`hospital:${h}`);
     }
 
     socket.on('encounter:join', async (raw, ack?: (r: { ok: boolean }) => void) => {

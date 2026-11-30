@@ -420,7 +420,7 @@ defineRoute(adminRouter, M, {
     phone: z.string().nullable(),
     emailVerified: z.boolean(),
     doctor: z.object({ mdcnLicenseNumber: z.string(), specialty: z.string().nullable(), verificationStatus: z.enum(['PENDING', 'VERIFIED', 'REJECTED']), onDuty: z.boolean() }).nullable(),
-    memberships: z.array(z.object({ hospitalId: z.string(), hospital: z.string(), role: z.enum(['ADMIN', 'STAFF', 'DOCTOR']), active: z.boolean() })),
+    memberships: z.array(z.object({ hospitalId: z.string(), hospital: z.string(), role: z.enum(['ADMIN', 'DOCTOR']), active: z.boolean() })),
     counts: z.object({ consultationsAsPatient: z.number(), consultationsAsDoctor: z.number(), prescriptionsIssued: z.number(), payments: z.number() }),
     sessions: z.array(z.object({ id: z.string(), userAgent: z.string().nullable(), ip: z.string().nullable(), startedAt: z.string(), expiresAt: z.string() })),
     recentActivity: z.array(z.object({ id: z.string(), action: z.string(), resourceType: z.string().nullable(), ip: z.string().nullable(), at: z.string() })),

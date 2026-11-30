@@ -6,7 +6,7 @@ import { env } from '../../config/env.js';
 import { defineRoute, idParam, okResponse } from '../../lib/route.js';
 import { badRequest, forbidden, notFound } from '../../lib/errors.js';
 import { decryptJson, encryptJson } from '../../lib/crypto.js';
-import { activeHospitalIds, hospitalIdsWhere, isEncounterParticipant, loadAccessibleEncounter, patientAccess } from '../../auth/policies.js';
+import { activeHospitalIds, doctorHospitals, hospitalIdsWhere, isEncounterParticipant, loadAccessibleEncounter, patientAccess } from '../../auth/policies.js';
 import { audit } from '../audit/audit.service.js';
 import { acceptHandoff } from '../handoffs/handoff.service.js';
 import { generateSummary } from '../ai/engine.js';
@@ -52,6 +52,7 @@ defineRoute(clinicalRouter, M, {
     const doctor = await prisma.doctorProfile.findUnique({ where: { userId: auth.userId } });
     if (doctor?.verificationStatus !== 'VERIFIED') return [];
     const myHospitals = await hospitalIdsWhere(auth.userId, ['DOCTOR']);
+    if (!myHospitals.length) return []; // doctors take cases through a hospital
     const rows = await prisma.handoff.findMany({
       where: { status: { in: ['PENDING', 'ESCALATED'] }, OR: [{ targetHospitalId: null }, { targetHospitalId: { in: myHospitals } }] },
       include: { encounter: { include: { patient: { include: { patientProfile: { select: { dateOfBirth: true, sex: true } } } } } } },
@@ -440,7 +441,10 @@ defineRoute(clinicalRouter, M, {
       if (doctor?.verificationStatus !== 'VERIFIED') return [];
     }
     const hospitals = await activeHospitalIds(auth.userId);
-    const doctorHospitals = auth.role === 'DOCTOR' ? await hospitalIdsWhere(auth.userId, ['DOCTOR']) : [];
+    const scope = auth.role === 'DOCTOR' ? await doctorHospitals(auth.userId) : { active: [], left: [] };
+    if (auth.role === 'DOCTOR' && !scope.active.length) return []; // no hospital, no patients
+    const myHospitals = scope.active;
+    const leftHospital = (id: string | null) => !!id && scope.left.includes(id);
     const windowStart = new Date(Date.now() - env.CARE_ACCESS_DAYS * 86400_000);
     const live = { OR: [{ status: { not: 'CLOSED' as const } }, { closedAt: { gte: windowStart } }] };
     const nameFilter = query.q
@@ -450,11 +454,17 @@ defineRoute(clinicalRouter, M, {
       where: {
         role: 'PATIENT',
         status: { not: 'DEACTIVATED' },
-        ...nameFilter,
-        OR: [
-          ...(auth.role === 'DOCTOR' ? [{ patientEncounters: { some: { doctorId: auth.userId, ...live } } }] : []),
-          ...(doctorHospitals.length ? [{ patientEncounters: { some: { hospitalId: { in: doctorHospitals }, ...live } } }] : []),
-          ...(hospitals.length ? [{ consentsGiven: { some: { hospitalId: { in: hospitals }, scope: 'FULL_RECORD' as const, revokedAt: null } } }] : []),
+        AND: [
+          nameFilter,
+          {
+            OR: [
+              ...(auth.role === 'DOCTOR'
+                ? [{ patientEncounters: { some: { doctorId: auth.userId, AND: [live, scope.left.length ? { OR: [{ hospitalId: null }, { hospitalId: { notIn: scope.left } }] } : {}] } } }]
+                : []),
+              ...(myHospitals.length ? [{ patientEncounters: { some: { hospitalId: { in: myHospitals }, ...live } } }] : []),
+              ...(hospitals.length ? [{ consentsGiven: { some: { hospitalId: { in: hospitals }, scope: 'FULL_RECORD' as const, revokedAt: null } } }] : []),
+            ],
+          },
         ],
       },
       include: {
@@ -468,10 +478,10 @@ defineRoute(clinicalRouter, M, {
     return patients
       .map((p) => {
         const isLive = (e: { status: string; closedAt: Date | null }) => e.status !== 'CLOSED' || (!!e.closedAt && e.closedAt >= windowStart);
-        const mine = p.patientEncounters.filter((e) => e.doctorId === auth.userId);
+        const mine = p.patientEncounters.filter((e) => e.doctorId === auth.userId && !leftHospital(e.hospitalId));
         const basis = mine.some(isLive)
           ? ('TREATING_DOCTOR' as const)
-          : p.patientEncounters.some((e) => isLive(e) && !!e.hospitalId && doctorHospitals.includes(e.hospitalId))
+          : p.patientEncounters.some((e) => isLive(e) && !!e.hospitalId && myHospitals.includes(e.hospitalId))
             ? ('CARE_TEAM' as const)
             : ('HOSPITAL_CONSENT' as const);
         const last = (mine[0] ?? p.patientEncounters[0]) || null;

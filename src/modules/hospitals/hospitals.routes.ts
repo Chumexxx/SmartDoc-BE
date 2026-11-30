@@ -5,10 +5,10 @@ import { prisma } from '../../lib/prisma.js';
 import { defineRoute, okResponse, pageQuery, paginate } from '../../lib/route.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 import { assertHospitalRole } from '../../auth/policies.js';
-import { revokeAllForUser } from '../../auth/tokens.js';
 import { audit } from '../audit/audit.service.js';
 import { auditFilters, auditRowDto, queryAudit } from '../audit/audit.query.js';
 import { createInvite, inviteInput, parseRoster } from './invites.js';
+import { endMembership } from './membership.service.js';
 import { DOC_TYPES, ROSTER_TYPES, memoryUpload, putObject, sniffType } from '../files/storage.js';
 import { encounterPeopleInclude, encounterStatusEnum, encounterSummaryDto, toEncounterSummary, triageLevelEnum } from '../encounters/encounter.dto.js';
 import { ageFrom } from '../patients/patient.dto.js';
@@ -94,7 +94,7 @@ defineRoute(hospitalsRouter, M, {
   params: hospitalParam,
   response: hospitalDetail,
   handler: async ({ auth, params }) => {
-    await assertHospitalRole(auth, params.hospitalId, ['ADMIN', 'STAFF']);
+    await assertHospitalRole(auth, params.hospitalId, ['ADMIN']);
     return toDetail(await prisma.hospital.findUniqueOrThrow({ where: { id: params.hospitalId } }));
   },
 });
@@ -164,8 +164,16 @@ const memberDto = z.object({
   firstName: z.string(),
   lastName: z.string(),
   email: z.string(),
-  role: z.enum(['ADMIN', 'STAFF', 'DOCTOR']),
+  role: z.enum(['ADMIN', 'DOCTOR']),
+  /** Currently has access through this hospital */
   active: z.boolean(),
+  you: z.boolean(),
+  joinedAt: z.string(),
+  endedAt: z.string().nullable(),
+  endedBy: z.enum(['HOSPITAL', 'DOCTOR', 'ADMIN']).nullable(),
+  endReason: z.string().nullable(),
+  /** Open consultations this doctor has at the hospital right now */
+  openConsultations: z.number(),
   doctor: z
     .object({
       mdcnLicenseNumber: z.string(),
@@ -179,18 +187,27 @@ const memberDto = z.object({
 defineRoute(hospitalsRouter, M, {
   method: 'get',
   path: '/:hospitalId/members',
-  summary: 'Doctors and staff of the hospital',
+  summary: 'The hospital’s doctors and administrators, including people who have left (with when and why)',
   tags: ['Hospitals'],
   permissions: ['hospital:read'],
   params: hospitalParam,
-  query: z.object({ role: z.enum(['ADMIN', 'STAFF', 'DOCTOR']).optional() }),
+  query: z.object({ role: z.enum(['ADMIN', 'DOCTOR']).optional(), status: z.enum(['active', 'former', 'all']).default('all') }),
   response: z.array(memberDto),
   handler: async ({ auth, params, query }) => {
-    await assertHospitalRole(auth, params.hospitalId, ['ADMIN', 'STAFF']);
+    await assertHospitalRole(auth, params.hospitalId, ['ADMIN']);
     const rows = await prisma.hospitalMembership.findMany({
-      where: { hospitalId: params.hospitalId, ...(query.role ? { role: query.role } : {}) },
+      where: {
+        hospitalId: params.hospitalId,
+        ...(query.role ? { role: query.role } : {}),
+        ...(query.status === 'active' ? { active: true } : query.status === 'former' ? { active: false } : {}),
+      },
       include: { user: { include: { doctorProfile: true } } },
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ active: 'desc' }, { joinedAt: 'asc' }],
+    });
+    const open = await prisma.encounter.groupBy({
+      by: ['doctorId'],
+      where: { hospitalId: params.hospitalId, status: { in: ['WITH_DOCTOR', 'AWAITING_PAYMENT'] }, doctorId: { in: rows.map((r) => r.userId) } },
+      _count: true,
     });
     return rows.map((m) => ({
       userId: m.userId,
@@ -199,6 +216,12 @@ defineRoute(hospitalsRouter, M, {
       email: m.user.email,
       role: m.role,
       active: m.active && m.user.status === 'ACTIVE',
+      you: m.userId === auth.userId,
+      joinedAt: m.joinedAt.toISOString(),
+      endedAt: m.endedAt?.toISOString() ?? null,
+      endedBy: m.endedBy,
+      endReason: m.endReason,
+      openConsultations: open.find((o) => o.doctorId === m.userId)?._count ?? 0,
       doctor: m.user.doctorProfile
         ? {
             mdcnLicenseNumber: m.user.doctorProfile.mdcnLicenseNumber,
@@ -212,25 +235,20 @@ defineRoute(hospitalsRouter, M, {
 });
 
 defineRoute(hospitalsRouter, M, {
-  method: 'patch',
-  path: '/:hospitalId/members/:userId',
-  summary: 'Activate or deactivate a member (deactivating signs them out everywhere)',
+  method: 'post',
+  path: '/:hospitalId/members/:userId/revoke',
+  summary: 'End a doctor’s (or co-administrator’s) access to this hospital. Their open consultations go back to your queue. To take them back, invite them again.',
   tags: ['Hospitals'],
   permissions: ['hospital:members:manage'],
   params: hospitalParam.extend({ userId: z.uuid() }),
-  body: z.object({ active: z.boolean() }).strict(),
-  response: okResponse,
+  body: z.object({ reason: z.string().trim().min(3).max(500) }).strict(),
+  response: z.object({ ok: z.literal(true), requeued: z.number() }),
   handler: async ({ auth, params, body, req }) => {
     await assertHospitalRole(auth, params.hospitalId, ['ADMIN']);
-    if (params.userId === auth.userId) throw badRequest('You cannot deactivate yourself');
-    const r = await prisma.hospitalMembership.updateMany({ where: { hospitalId: params.hospitalId, userId: params.userId }, data: { active: body.active } });
-    if (!r.count) throw notFound('Member');
-    if (!body.active) {
-      await prisma.doctorProfile.updateMany({ where: { userId: params.userId }, data: { onDuty: false } });
-      await revokeAllForUser(params.userId);
-    }
-    await audit(req, { action: body.active ? 'hospital.member.activate' : 'hospital.member.deactivate', resourceType: 'user', resourceId: params.userId });
-    return { ok: true as const };
+    if (params.userId === auth.userId) throw badRequest('You cannot remove yourself. Ask another administrator, or contact SmartDoc support.');
+    const r = await endMembership({ hospitalId: params.hospitalId, userId: params.userId, by: 'HOSPITAL', actorId: auth.userId, reason: body.reason });
+    await audit(req, { action: 'hospital.member.revoke', resourceType: 'user', resourceId: params.userId, metadata: { hospitalId: params.hospitalId, role: r.role, reason: body.reason, requeued: r.requeued } });
+    return { ok: true as const, requeued: r.requeued };
   },
 });
 
@@ -246,7 +264,7 @@ defineRoute(hospitalsRouter, M, {
   handler: async ({ auth, params, body, req }) => {
     await assertHospitalRole(auth, params.hospitalId, ['ADMIN']);
     const membership = await prisma.hospitalMembership.findUnique({ where: { userId_hospitalId: { userId: params.userId, hospitalId: params.hospitalId } } });
-    if (!membership || membership.role !== 'DOCTOR') throw notFound('Doctor');
+    if (!membership || membership.role !== 'DOCTOR' || !membership.active) throw notFound('Doctor');
     await prisma.doctorProfile.update({
       where: { userId: params.userId },
       data: {
@@ -266,7 +284,7 @@ const inviteDto = z.object({
   email: z.string(),
   firstName: z.string(),
   lastName: z.string(),
-  role: z.enum(['ADMIN', 'STAFF', 'DOCTOR']),
+  role: z.enum(['ADMIN', 'DOCTOR']),
   status: z.enum(['PENDING', 'ACCEPTED', 'EXPIRED', 'REVOKED']),
   createdAt: z.string(),
 });
@@ -298,7 +316,7 @@ defineRoute(hospitalsRouter, M, {
 defineRoute(hospitalsRouter, M, {
   method: 'post',
   path: '/:hospitalId/invites',
-  summary: 'Invite a doctor or staff member by email',
+  summary: 'Invite a doctor or another administrator by email (existing SmartDoc doctors join with their account)',
   tags: ['Hospitals'],
   permissions: ['hospital:members:manage'],
   params: hospitalParam,
@@ -337,12 +355,12 @@ defineRoute(hospitalsRouter, M, {
     const skipped = [...parsed.errors];
     let invited = 0;
     for (const [i, row] of parsed.rows.entries()) {
-      if (await prisma.user.findUnique({ where: { email: row.email } })) {
-        skipped.push({ row: i + 2, message: `${row.email} already has an account` });
-        continue;
+      try {
+        await createInvite(params.hospitalId, auth.userId, row); // existing doctors are invited to join with their account
+        invited++;
+      } catch (e) {
+        skipped.push({ row: i + 2, message: e instanceof Error ? e.message : 'Could not invite' });
       }
-      await createInvite(params.hospitalId, auth.userId, row);
-      invited++;
     }
     await audit(req, { action: 'invite.import', resourceType: 'hospital', resourceId: params.hospitalId, metadata: { invited, skipped: skipped.length } });
     return { invited, skipped };
@@ -387,7 +405,7 @@ defineRoute(hospitalsRouter, M, {
     closedLast7Days: z.number(),
   }),
   handler: async ({ auth, params }) => {
-    await assertHospitalRole(auth, params.hospitalId, ['ADMIN', 'STAFF']);
+    await assertHospitalRole(auth, params.hospitalId, ['ADMIN']);
     const hospitalId = params.hospitalId;
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
@@ -428,7 +446,7 @@ defineRoute(hospitalsRouter, M, {
   query: pageQuery.extend({ status: encounterStatusEnum.optional(), triageLevel: triageLevelEnum.optional() }),
   response: z.array(encounterSummaryDto),
   handler: async ({ auth, params, query, req }) => {
-    await assertHospitalRole(auth, params.hospitalId, ['ADMIN', 'STAFF']);
+    await assertHospitalRole(auth, params.hospitalId, ['ADMIN']);
     const rows = await prisma.encounter.findMany({
       where: {
         hospitalId: params.hospitalId,
@@ -466,7 +484,7 @@ defineRoute(hospitalsRouter, M, {
     }),
   ),
   handler: async ({ auth, params, query, req }) => {
-    await assertHospitalRole(auth, params.hospitalId, ['ADMIN', 'STAFF']);
+    await assertHospitalRole(auth, params.hospitalId, ['ADMIN']);
     const consents = await prisma.consent.findMany({
       where: {
         hospitalId: params.hospitalId,
