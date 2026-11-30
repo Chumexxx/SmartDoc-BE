@@ -49,7 +49,7 @@ export function initRealtime(server: HttpServer) {
       const doc = await prisma.doctorProfile.findUnique({ where: { userId: auth.userId } });
       if (doc?.verificationStatus === 'VERIFIED') await socket.join('doctors:pool');
     }
-    if (auth.role === 'HOSPITAL_ADMIN' || auth.role === 'HOSPITAL_STAFF' || auth.role === 'DOCTOR') {
+    if (auth.role === 'HOSPITAL' || auth.role === 'DOCTOR') {
       for (const h of await hospitalIdsWhere(auth.userId, ['ADMIN', 'STAFF', 'DOCTOR'])) await socket.join(`hospital:${h}`);
     }
 

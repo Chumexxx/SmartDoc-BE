@@ -93,7 +93,7 @@ describe('RBAC matrix', () => {
 
 describe('mass assignment and privilege escalation', () => {
   it('a patient cannot change their own role or status', async () => {
-    const res = await api().patch('/api/v1/me').set(bearer(tokens.patient)).send({ role: 'PLATFORM_ADMIN' });
+    const res = await api().patch('/api/v1/me').set(bearer(tokens.patient)).send({ role: 'ADMIN' });
     expect(res.status).toBe(400);
     const res2 = await api().patch('/api/v1/me').set(bearer(tokens.patient)).send({ firstName: 'Ok', status: 'ACTIVE' });
     expect(res2.status).toBe(400);

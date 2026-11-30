@@ -478,9 +478,8 @@
                               "enum": [
                                 "PATIENT",
                                 "DOCTOR",
-                                "HOSPITAL_ADMIN",
-                                "HOSPITAL_STAFF",
-                                "PLATFORM_ADMIN",
+                                "HOSPITAL",
+                                "ADMIN",
                                 "SUPER_ADMIN"
                               ]
                             },
@@ -709,9 +708,8 @@
                           "enum": [
                             "PATIENT",
                             "DOCTOR",
-                            "HOSPITAL_ADMIN",
-                            "HOSPITAL_STAFF",
-                            "PLATFORM_ADMIN",
+                            "HOSPITAL",
+                            "ADMIN",
                             "SUPER_ADMIN"
                           ]
                         },
@@ -959,9 +957,8 @@
                           "enum": [
                             "PATIENT",
                             "DOCTOR",
-                            "HOSPITAL_ADMIN",
-                            "HOSPITAL_STAFF",
-                            "PLATFORM_ADMIN",
+                            "HOSPITAL",
+                            "ADMIN",
                             "SUPER_ADMIN"
                           ]
                         },
@@ -1161,9 +1158,8 @@
                           "enum": [
                             "PATIENT",
                             "DOCTOR",
-                            "HOSPITAL_ADMIN",
-                            "HOSPITAL_STAFF",
-                            "PLATFORM_ADMIN",
+                            "HOSPITAL",
+                            "ADMIN",
                             "SUPER_ADMIN"
                           ]
                         },
@@ -1764,9 +1760,8 @@
                       "enum": [
                         "PATIENT",
                         "DOCTOR",
-                        "HOSPITAL_ADMIN",
-                        "HOSPITAL_STAFF",
-                        "PLATFORM_ADMIN",
+                        "HOSPITAL",
+                        "ADMIN",
                         "SUPER_ADMIN"
                       ]
                     },
@@ -1970,9 +1965,8 @@
                       "enum": [
                         "PATIENT",
                         "DOCTOR",
-                        "HOSPITAL_ADMIN",
-                        "HOSPITAL_STAFF",
-                        "PLATFORM_ADMIN",
+                        "HOSPITAL",
+                        "ADMIN",
                         "SUPER_ADMIN"
                       ]
                     },
@@ -5130,9 +5124,8 @@
                             "enum": [
                               "PATIENT",
                               "DOCTOR",
-                              "HOSPITAL_ADMIN",
-                              "HOSPITAL_STAFF",
-                              "PLATFORM_ADMIN",
+                              "HOSPITAL",
+                              "ADMIN",
                               "SUPER_ADMIN"
                             ]
                           }
@@ -5164,9 +5157,8 @@
                             "enum": [
                               "PATIENT",
                               "DOCTOR",
-                              "HOSPITAL_ADMIN",
-                              "HOSPITAL_STAFF",
-                              "PLATFORM_ADMIN",
+                              "HOSPITAL",
+                              "ADMIN",
                               "SUPER_ADMIN"
                             ]
                           }
@@ -6183,9 +6175,8 @@
                           "enum": [
                             "PATIENT",
                             "DOCTOR",
-                            "HOSPITAL_ADMIN",
-                            "HOSPITAL_STAFF",
-                            "PLATFORM_ADMIN",
+                            "HOSPITAL",
+                            "ADMIN",
                             "SUPER_ADMIN"
                           ]
                         }
@@ -6217,9 +6208,8 @@
                           "enum": [
                             "PATIENT",
                             "DOCTOR",
-                            "HOSPITAL_ADMIN",
-                            "HOSPITAL_STAFF",
-                            "PLATFORM_ADMIN",
+                            "HOSPITAL",
+                            "ADMIN",
                             "SUPER_ADMIN"
                           ]
                         }
@@ -6493,9 +6483,8 @@
                             "enum": [
                               "PATIENT",
                               "DOCTOR",
-                              "HOSPITAL_ADMIN",
-                              "HOSPITAL_STAFF",
-                              "PLATFORM_ADMIN",
+                              "HOSPITAL",
+                              "ADMIN",
                               "SUPER_ADMIN"
                             ]
                           }
@@ -6527,9 +6516,8 @@
                             "enum": [
                               "PATIENT",
                               "DOCTOR",
-                              "HOSPITAL_ADMIN",
-                              "HOSPITAL_STAFF",
-                              "PLATFORM_ADMIN",
+                              "HOSPITAL",
+                              "ADMIN",
                               "SUPER_ADMIN"
                             ]
                           }
@@ -6679,9 +6667,8 @@
                           "enum": [
                             "PATIENT",
                             "DOCTOR",
-                            "HOSPITAL_ADMIN",
-                            "HOSPITAL_STAFF",
-                            "PLATFORM_ADMIN",
+                            "HOSPITAL",
+                            "ADMIN",
                             "SUPER_ADMIN"
                           ]
                         }
@@ -6713,9 +6700,8 @@
                           "enum": [
                             "PATIENT",
                             "DOCTOR",
-                            "HOSPITAL_ADMIN",
-                            "HOSPITAL_STAFF",
-                            "PLATFORM_ADMIN",
+                            "HOSPITAL",
+                            "ADMIN",
                             "SUPER_ADMIN"
                           ]
                         }
@@ -8779,9 +8765,8 @@
                           "enum": [
                             "PATIENT",
                             "DOCTOR",
-                            "HOSPITAL_ADMIN",
-                            "HOSPITAL_STAFF",
-                            "PLATFORM_ADMIN",
+                            "HOSPITAL",
+                            "ADMIN",
                             "SUPER_ADMIN"
                           ]
                         }
@@ -8947,9 +8932,8 @@
                             "enum": [
                               "PATIENT",
                               "DOCTOR",
-                              "HOSPITAL_ADMIN",
-                              "HOSPITAL_STAFF",
-                              "PLATFORM_ADMIN",
+                              "HOSPITAL",
+                              "ADMIN",
                               "SUPER_ADMIN"
                             ]
                           }
@@ -9107,9 +9091,8 @@
                             "enum": [
                               "PATIENT",
                               "DOCTOR",
-                              "HOSPITAL_ADMIN",
-                              "HOSPITAL_STAFF",
-                              "PLATFORM_ADMIN",
+                              "HOSPITAL",
+                              "ADMIN",
                               "SUPER_ADMIN"
                             ]
                           }
@@ -9701,9 +9684,8 @@
                           "enum": [
                             "PATIENT",
                             "DOCTOR",
-                            "HOSPITAL_ADMIN",
-                            "HOSPITAL_STAFF",
-                            "PLATFORM_ADMIN",
+                            "HOSPITAL",
+                            "ADMIN",
                             "SUPER_ADMIN"
                           ]
                         }
@@ -10035,9 +10017,8 @@
                                 "enum": [
                                   "PATIENT",
                                   "DOCTOR",
-                                  "HOSPITAL_ADMIN",
-                                  "HOSPITAL_STAFF",
-                                  "PLATFORM_ADMIN",
+                                  "HOSPITAL",
+                                  "ADMIN",
                                   "SUPER_ADMIN"
                                 ]
                               }
@@ -10069,9 +10050,8 @@
                                 "enum": [
                                   "PATIENT",
                                   "DOCTOR",
-                                  "HOSPITAL_ADMIN",
-                                  "HOSPITAL_STAFF",
-                                  "PLATFORM_ADMIN",
+                                  "HOSPITAL",
+                                  "ADMIN",
                                   "SUPER_ADMIN"
                                 ]
                               }
@@ -10254,9 +10234,8 @@
                                 "enum": [
                                   "PATIENT",
                                   "DOCTOR",
-                                  "HOSPITAL_ADMIN",
-                                  "HOSPITAL_STAFF",
-                                  "PLATFORM_ADMIN",
+                                  "HOSPITAL",
+                                  "ADMIN",
                                   "SUPER_ADMIN"
                                 ]
                               }
@@ -10480,9 +10459,8 @@
                           "enum": [
                             "PATIENT",
                             "DOCTOR",
-                            "HOSPITAL_ADMIN",
-                            "HOSPITAL_STAFF",
-                            "PLATFORM_ADMIN",
+                            "HOSPITAL",
+                            "ADMIN",
                             "SUPER_ADMIN"
                           ]
                         }
@@ -10511,9 +10489,8 @@
                           "enum": [
                             "PATIENT",
                             "DOCTOR",
-                            "HOSPITAL_ADMIN",
-                            "HOSPITAL_STAFF",
-                            "PLATFORM_ADMIN",
+                            "HOSPITAL",
+                            "ADMIN",
                             "SUPER_ADMIN"
                           ]
                         }
@@ -10639,9 +10616,8 @@
                             "enum": [
                               "PATIENT",
                               "DOCTOR",
-                              "HOSPITAL_ADMIN",
-                              "HOSPITAL_STAFF",
-                              "PLATFORM_ADMIN",
+                              "HOSPITAL",
+                              "ADMIN",
                               "SUPER_ADMIN"
                             ]
                           }
@@ -10670,9 +10646,8 @@
                             "enum": [
                               "PATIENT",
                               "DOCTOR",
-                              "HOSPITAL_ADMIN",
-                              "HOSPITAL_STAFF",
-                              "PLATFORM_ADMIN",
+                              "HOSPITAL",
+                              "ADMIN",
                               "SUPER_ADMIN"
                             ]
                           }
@@ -10819,9 +10794,8 @@
                           "enum": [
                             "PATIENT",
                             "DOCTOR",
-                            "HOSPITAL_ADMIN",
-                            "HOSPITAL_STAFF",
-                            "PLATFORM_ADMIN",
+                            "HOSPITAL",
+                            "ADMIN",
                             "SUPER_ADMIN"
                           ]
                         }
@@ -10850,9 +10824,8 @@
                           "enum": [
                             "PATIENT",
                             "DOCTOR",
-                            "HOSPITAL_ADMIN",
-                            "HOSPITAL_STAFF",
-                            "PLATFORM_ADMIN",
+                            "HOSPITAL",
+                            "ADMIN",
                             "SUPER_ADMIN"
                           ]
                         }
@@ -11215,9 +11188,8 @@
               "enum": [
                 "PATIENT",
                 "DOCTOR",
-                "HOSPITAL_ADMIN",
-                "HOSPITAL_STAFF",
-                "PLATFORM_ADMIN",
+                "HOSPITAL",
+                "ADMIN",
                 "SUPER_ADMIN"
               ]
             },
@@ -11270,9 +11242,8 @@
                             "enum": [
                               "PATIENT",
                               "DOCTOR",
-                              "HOSPITAL_ADMIN",
-                              "HOSPITAL_STAFF",
-                              "PLATFORM_ADMIN",
+                              "HOSPITAL",
+                              "ADMIN",
                               "SUPER_ADMIN"
                             ]
                           },

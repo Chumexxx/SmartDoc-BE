@@ -8,7 +8,7 @@ const reason = { reason: 'Test of admin hierarchy' };
 
 beforeAll(async () => {
   superAdmin = await createPlatformAdmin('SUPER_ADMIN');
-  admin = await createPlatformAdmin('PLATFORM_ADMIN');
+  admin = await createPlatformAdmin('ADMIN');
 });
 
 describe('super admin and admin hierarchy', () => {
@@ -16,7 +16,7 @@ describe('super admin and admin hierarchy', () => {
     const p = await createPatient();
     await api().post(`/api/v1/admin/users/${p.id}/promote`).set(bearer(superAdmin.token)).send(reason).expect(200);
     const u = await prisma.user.findUniqueOrThrow({ where: { id: p.id } });
-    expect(u.role).toBe('PLATFORM_ADMIN');
+    expect(u.role).toBe('ADMIN');
     expect(u.roleBeforeAdmin).toBe('PATIENT');
     await api().post('/api/v1/auth/refresh').send({ refreshToken: p.refreshToken }).expect(401); // old session revoked
     const s = await login(p.email);
@@ -44,7 +44,7 @@ describe('super admin and admin hierarchy', () => {
   });
 
   it('a platform admin cannot act on a fellow admin; the super admin can', async () => {
-    const other = await createPlatformAdmin('PLATFORM_ADMIN');
+    const other = await createPlatformAdmin('ADMIN');
     await api().post(`/api/v1/admin/users/${other.id}/status`).set(bearer(admin.token)).send({ status: 'SUSPENDED', ...reason }).expect(403);
     await api().post(`/api/v1/admin/users/${other.id}/delete`).set(bearer(admin.token)).send(reason).expect(403);
     await api().post(`/api/v1/admin/users/${other.id}/status`).set(bearer(superAdmin.token)).send({ status: 'SUSPENDED', ...reason }).expect(200);

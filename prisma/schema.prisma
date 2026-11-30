@@ -15,10 +15,9 @@ datasource db {
 enum Role {
   PATIENT
   DOCTOR
-  HOSPITAL_ADMIN
-  HOSPITAL_STAFF
-  PLATFORM_ADMIN
-  SUPER_ADMIN // seeded from the server CLI only; the only role that can create or remove platform admins
+  HOSPITAL // works for a hospital; manager vs staff is the HospitalMembership role
+  ADMIN // SmartDoc operations; promoted by the super admin
+  SUPER_ADMIN // exactly one, seeded from the server CLI; the only role that can create or remove admins
 }
 
 enum UserStatus {
@@ -623,7 +622,8 @@ model DeviceToken {
 model AuditLog {
   id           BigInt   @id @default(autoincrement())
   actorId      String?  @db.Uuid
-  actorRole    Role?
+  /// Stored as text (not the Role enum) so renaming a role never rewrites history or breaks the hash chain
+  actorRole    String?
   action       String // e.g. "patient.read", "encounter.message.create", "admin.user.suspend"
   resourceType String
   resourceId   String?

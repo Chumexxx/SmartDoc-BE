@@ -1,6 +1,6 @@
 # How hospitals, doctors and patients relate
 
-Everyone has one **User** account, and its `role` decides what they can do. Relationships between people are separate records, and those records decide whose data they can see.
+Everyone has one **User** account with one of five roles: **SUPER_ADMIN, ADMIN, HOSPITAL, DOCTOR, PATIENT**. Manager vs staff inside a hospital is not a separate role; it is the person's membership at that hospital, so one person can even manage one hospital and be staff at another. Relationships between people are separate records, and those records decide whose data they can see.
 
 ```mermaid
 erDiagram
@@ -31,10 +31,9 @@ erDiagram
 | Role | Who | How they get an account |
 |---|---|---|
 | `PATIENT` | Anyone seeking care | Self sign-up (consent to data processing required) |
-| `HOSPITAL_ADMIN` | Runs a hospital's account | Registers the hospital (the hospital stays unverified until SmartDoc approves it), or is invited by another hospital admin |
+| `HOSPITAL` | Anyone who works for a hospital and is not a doctor: managers (run the account, invite people, verify doctors, set fees, read the hospital audit trail) and staff (nurses, front desk, records: monitor cases and consenting patients) | Registers the hospital (becomes its first manager; the hospital stays unverified until SmartDoc approves it), or is invited by a manager as manager or staff |
 | `DOCTOR` | Clinician | Invited by a hospital admin; gives an MDCN licence number, which the hospital or SmartDoc verifies |
-| `HOSPITAL_STAFF` | Nurses, front desk, records | Invited by a hospital admin |
-| `PLATFORM_ADMIN` | SmartDoc operations | Promoted from an existing user by the super admin |
+| `ADMIN` | SmartDoc operations | Promoted from an existing user by the super admin |
 | `SUPER_ADMIN` | SmartDoc owner (exactly one) | Seeded from the server CLI only |
 
 ## Hospital ↔ doctors and staff: **membership**
@@ -76,7 +75,7 @@ Platform admins and the super admin have **no clinical access**. They manage acc
 ## Admin hierarchy
 
 ```
-SUPER_ADMIN ──promotes / demotes──▶ PLATFORM_ADMIN ──manages──▶ patients, doctors, staff, hospitals
+SUPER_ADMIN ──promotes / demotes──▶ ADMIN ──manages──▶ patients, doctors, staff, hospitals
      ▲                                     ✗ cannot create admins
      └── cannot be suspended, reset or deleted through the API by anyone
 ```

@@ -29,7 +29,7 @@ async function main() {
   const base = { status: 'ACTIVE' as const, emailVerifiedAt: new Date(), passwordHash };
 
   const admin = await prisma.user.create({
-    data: { ...base, email: `admin.${tag}@demo.smartdoc.ng`, role: 'HOSPITAL_ADMIN', firstName: 'Bola', lastName: 'Adeyemi', mfaSecretEnc: encrypt(adminSecret), mfaEnabledAt: new Date(), memberships: { create: { hospitalId: hospital.id, role: 'ADMIN' } } },
+    data: { ...base, email: `admin.${tag}@demo.smartdoc.ng`, role: 'HOSPITAL', firstName: 'Bola', lastName: 'Adeyemi', mfaSecretEnc: encrypt(adminSecret), mfaEnabledAt: new Date(), memberships: { create: { hospitalId: hospital.id, role: 'ADMIN' } } },
   });
   const doctor = await prisma.user.create({
     data: {
@@ -53,7 +53,7 @@ async function main() {
     existingSuper ??
     (await prisma.user.create({ data: { ...base, email: `super.${tag}@demo.smartdoc.ng`, role: 'SUPER_ADMIN', firstName: 'Ngozi', lastName: 'Eze', mfaSecretEnc: encrypt(superSecret), mfaEnabledAt: new Date() } }));
   const platformAdmin = await prisma.user.create({
-    data: { ...base, email: `platform.${tag}@demo.smartdoc.ng`, role: 'PLATFORM_ADMIN', roleBeforeAdmin: 'PATIENT', firstName: 'Tunde', lastName: 'Bakare', mfaSecretEnc: encrypt(platformSecret), mfaEnabledAt: new Date() },
+    data: { ...base, email: `platform.${tag}@demo.smartdoc.ng`, role: 'ADMIN', roleBeforeAdmin: 'PATIENT', firstName: 'Tunde', lastName: 'Bakare', mfaSecretEnc: encrypt(platformSecret), mfaEnabledAt: new Date() },
   });
 
   writeFileSync(

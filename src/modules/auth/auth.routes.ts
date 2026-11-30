@@ -187,7 +187,7 @@ defineRoute(authRouter, M, {
           email: body.admin.email,
           phone: body.admin.phone,
           passwordHash: await hashPassword(body.admin.password),
-          role: 'HOSPITAL_ADMIN',
+          role: 'HOSPITAL',
           firstName: body.admin.firstName,
           lastName: body.admin.lastName,
           memberships: { create: { hospitalId: hospital.id, role: 'ADMIN' } },
@@ -545,7 +545,9 @@ defineRoute(authRouter, M, {
     const existing = await prisma.user.findUnique({ where: { email: invite.email } });
     if (existing) throw conflict('An account already exists for this email. Sign in, then ask the hospital to add you.');
 
-    const role = invite.role === 'DOCTOR' ? 'DOCTOR' : invite.role === 'ADMIN' ? 'HOSPITAL_ADMIN' : 'HOSPITAL_STAFF';
+    // Doctors get the DOCTOR role; everyone else at a hospital is a HOSPITAL user. Whether they manage the
+    // hospital (ADMIN) or are staff (STAFF) is the membership role, enforced per hospital.
+    const role = invite.role === 'DOCTOR' ? 'DOCTOR' : 'HOSPITAL';
     const user = await prisma.$transaction(async (tx) => {
       const u = await tx.user.create({
         data: {

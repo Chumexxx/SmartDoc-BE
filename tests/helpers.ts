@@ -84,7 +84,7 @@ export async function createDoctor(hospital: { hospitalId: string; adminToken: s
   return { email, token: session.token, id: session.id };
 }
 
-export async function createPlatformAdmin(role: 'PLATFORM_ADMIN' | 'SUPER_ADMIN' = 'PLATFORM_ADMIN') {
+export async function createPlatformAdmin(role: 'ADMIN' | 'SUPER_ADMIN' = 'ADMIN') {
   const email = uniqueEmail(role === 'SUPER_ADMIN' ? 'super' : 'admin');
   await prisma.user.create({
     data: { email, firstName: 'Root', lastName: 'Admin', role, status: 'ACTIVE', emailVerifiedAt: new Date(), passwordHash: await hashPassword(PASSWORD) },
