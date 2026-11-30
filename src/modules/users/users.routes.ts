@@ -7,6 +7,7 @@ import { verifyPassword } from '../../auth/password.js';
 import { revokeAllForUser } from '../../auth/tokens.js';
 import { decryptNullable } from '../../lib/crypto.js';
 import { audit } from '../audit/audit.service.js';
+import { describeAction } from '../audit/actions.js';
 import { languageEnum, meDto, meInclude, toMeDto } from './user.dto.js';
 import { patientProfileDto, patientProfileUpdate, profileInclude, toPatientProfileDto, toProfileWrite } from '../patients/patient.dto.js';
 
@@ -223,7 +224,7 @@ defineRoute(usersRouter, M, {
   tags: ['Me'],
   permissions: ['consent:manage:self'],
   query: pageQuery,
-  response: z.array(z.object({ at: z.string(), action: z.string(), actorName: z.string().nullable(), actorRole: z.string().nullable() })),
+  response: z.array(z.object({ at: z.string(), action: z.string(), description: z.string(), actorName: z.string().nullable(), actorRole: z.string().nullable() })),
   handler: async ({ auth, query }) => {
     const rows = await prisma.auditLog.findMany({
       where: { patientId: auth.userId, actorId: { not: auth.userId } },
@@ -235,7 +236,7 @@ defineRoute(usersRouter, M, {
       select: { id: true, firstName: true, lastName: true },
     });
     const byId = new Map(actors.map((a) => [a.id, `${a.firstName} ${a.lastName}`]));
-    return rows.map((r) => ({ at: r.createdAt.toISOString(), action: r.action, actorName: r.actorId ? byId.get(r.actorId) ?? null : null, actorRole: r.actorRole }));
+    return rows.map((r) => ({ at: r.createdAt.toISOString(), action: r.action, description: describeAction(r.action), actorName: r.actorId ? byId.get(r.actorId) ?? null : null, actorRole: r.actorRole }));
   },
 });
 

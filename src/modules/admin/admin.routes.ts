@@ -6,7 +6,8 @@ import { badRequest, forbidden, notFound } from '../../lib/errors.js';
 import type { AuthContext } from '../../auth/middleware.js';
 import type { User } from '@prisma/client';
 import { revokeAllForUser } from '../../auth/tokens.js';
-import { audit } from '../audit/audit.service.js';
+import { audit, verifyChain } from '../audit/audit.service.js';
+import { auditFilters, auditRowDto, queryAudit, toCsv } from '../audit/audit.query.js';
 import { sendEmail } from '../../integrations/email.js';
 import { roleEnum } from '../users/user.dto.js';
 
@@ -354,21 +355,44 @@ defineRoute(adminRouter, M, {
   ...base,
   method: 'get',
   path: '/audit',
-  summary: 'Audit log',
+  summary: 'Audit log: who did what, to whose record, when and from where. Reading it is itself audited.',
   permissions: ['admin:audit:read'],
-  query: pageQuery.extend({ actorId: z.uuid().optional(), patientId: z.uuid().optional(), action: z.string().trim().max(100).optional() }),
-  response: z.array(z.object({ id: z.string(), at: z.string(), actorId: z.string().nullable(), actorRole: z.string().nullable(), action: z.string(), resourceType: z.string(), resourceId: z.string().nullable(), patientId: z.string().nullable(), ip: z.string().nullable() })),
+  query: auditFilters,
+  response: z.object({ items: z.array(auditRowDto), total: z.number() }),
   handler: async ({ query, req }) => {
-    const rows = await prisma.auditLog.findMany({
-      where: {
-        ...(query.actorId ? { actorId: query.actorId } : {}),
-        ...(query.patientId ? { patientId: query.patientId } : {}),
-        ...(query.action ? { action: { startsWith: query.action } } : {}),
-      },
-      orderBy: { createdAt: 'desc' },
-      ...paginate(query),
-    });
+    const result = await queryAudit(query);
     await audit(req, { action: 'admin.audit.read', resourceType: 'audit', metadata: { filters: { ...query } } });
-    return rows.map((r) => ({ id: r.id.toString(), at: r.createdAt.toISOString(), actorId: r.actorId, actorRole: r.actorRole, action: r.action, resourceType: r.resourceType, resourceId: r.resourceId, patientId: r.patientId, ip: r.ip }));
+    return result;
+  },
+});
+
+defineRoute(adminRouter, M, {
+  ...base,
+  method: 'get',
+  path: '/audit/verify',
+  summary: 'Recompute the audit hash chain and report whether any entry was altered, inserted or removed',
+  permissions: ['admin:audit:read'],
+  response: z.object({ ok: z.boolean(), checked: z.number(), unchained: z.number(), firstBrokenId: z.string().nullable(), problem: z.string().nullable(), lastHash: z.string().nullable(), verifiedAt: z.string() }),
+  handler: async ({ req }) => {
+    const report = await verifyChain();
+    await audit(req, { action: 'admin.audit.verify', resourceType: 'audit', metadata: { ok: report.ok, checked: report.checked, firstBrokenId: report.firstBrokenId } });
+    return { ...report, verifiedAt: new Date().toISOString() };
+  },
+});
+
+defineRoute(adminRouter, M, {
+  ...base,
+  method: 'get',
+  path: '/audit/export',
+  summary: 'Download matching audit entries as CSV (up to 10,000 rows)',
+  permissions: ['admin:audit:read'],
+  query: auditFilters.omit({ page: true, pageSize: true }),
+  handler: async ({ query, req, res }) => {
+    const { items, total } = await queryAudit({ ...query, page: 1, pageSize: 10_000 });
+    await audit(req, { action: 'admin.audit.export', resourceType: 'audit', metadata: { filters: { ...query }, rows: items.length, total } });
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="smartdoc-audit-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(toCsv(items));
   },
 });
