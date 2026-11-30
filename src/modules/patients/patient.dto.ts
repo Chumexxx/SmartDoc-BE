@@ -106,3 +106,18 @@ export function toProfileWrite(u: z.output<typeof patientProfileUpdate>) {
 }
 
 export const profileInclude = { allergies: true, medications: { where: { active: true } }, conditions: true } as const;
+
+// ─── Contracts ─────────────────────────────────────────────────────────────
+
+/** Allergies, medicines and conditions share one add/remove shape. */
+export const historyBodies = {
+  allergies: z.object({ substance: z.string().trim().min(1).max(100), reaction: z.string().trim().max(200).optional(), severity: z.enum(['mild', 'moderate', 'severe']).optional() }).strict(),
+  medications: z.object({ name: z.string().trim().min(1).max(100), dose: z.string().trim().max(100).optional(), frequency: z.string().trim().max(100).optional() }).strict(),
+  conditions: z.object({ name: z.string().trim().min(1).max(150), diagnosedAt: z.iso.date().optional(), notes: z.string().trim().max(500).optional() }).strict(),
+} as const;
+export type HistoryKind = keyof typeof historyBodies;
+
+export const getProfile = { response: patientProfileDto };
+export const updateProfile = { body: patientProfileUpdate, response: patientProfileDto };
+export const addHistory = <K extends HistoryKind>(kind: K) => ({ body: historyBodies[kind], response: z.object({ id: z.string() }) });
+export const removeHistory = { params: z.object({ id: z.uuid() }) };

@@ -90,3 +90,63 @@ export const toPersonDto = (u: Pick<User, 'id' | 'firstName' | 'lastName' | 'rol
   lastName: u.lastName,
   role: u.role,
 });
+
+// ─── Contracts ─────────────────────────────────────────────────────────────
+
+const ok = z.object({ ok: z.literal(true) });
+const pageQuery = z.object({ page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20) });
+
+export const consentDto = z.object({
+  id: z.string(),
+  hospitalId: z.string(),
+  hospitalName: z.string(),
+  scope: z.enum(['FULL_RECORD', 'ENCOUNTERS_ONLY']),
+  grantedAt: z.string(),
+  revokedAt: z.string().nullable(),
+});
+
+export const getMe = { response: meDto };
+export const updateMe = {
+  // .strict() rejects any extra key: this is what stops mass-assignment (e.g. sending `role`).
+  body: z
+    .object({
+      firstName: z.string().trim().min(1).max(100),
+      lastName: z.string().trim().min(1).max(100),
+      phone: z.string().trim().regex(/^\+[0-9]{10,15}$/, 'Use international format, e.g. +2348012345678').nullable(),
+      preferredLanguage: languageEnum,
+    })
+    .partial()
+    .strict(),
+  response: meDto,
+};
+export const listConsents = { response: z.array(consentDto) };
+export const grantConsent = { body: z.object({ hospitalId: z.uuid(), scope: z.enum(['FULL_RECORD', 'ENCOUNTERS_ONLY']) }).strict(), response: z.object({ id: z.string() }) };
+export const revokeConsent = { params: z.object({ id: z.uuid() }) };
+export const accessLog = {
+  query: pageQuery,
+  response: z.array(z.object({ at: z.string(), action: z.string(), description: z.string(), actorName: z.string().nullable(), actorRole: z.string().nullable() })),
+};
+export const exportData = {};
+export const deleteAccount = {
+  body: z
+    .object({
+      password: z.string().min(1),
+      confirm: z.literal('DELETE', { message: 'Type DELETE to confirm' }),
+      code: z.string().trim().optional(),
+      recoveryCode: z.string().trim().optional(),
+      closeHospitals: z.boolean().default(false),
+    })
+    .strict(),
+  response: z.object({ ok: z.literal(true), hospitalsClosed: z.number(), requeued: z.number() }),
+};
+export const deletionPreviewContract = {
+  response: z.object({
+    canDelete: z.boolean(),
+    blockedReason: z.string().nullable(),
+    needsSecondFactor: z.boolean(),
+    hospitals: z.array(z.object({ id: z.string(), name: z.string(), role: z.enum(['ADMIN', 'DOCTOR']) })),
+    soleAdminOf: z.array(z.object({ id: z.string(), name: z.string(), doctors: z.number() })),
+    openConsultations: z.number(),
+  }),
+};
+export { ok as okDto };

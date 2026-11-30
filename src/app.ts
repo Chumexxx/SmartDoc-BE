@@ -11,6 +11,8 @@ import { generalLimiter } from './core/http/rate-limit.js';
 import { registry } from './core/http/define-route.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
+import { patientsRouter } from './modules/patients/patients.routes.js';
+import { notificationsRouter } from './modules/notifications/notifications.routes.js';
 import { hospitalsRouter } from './modules/hospitals/hospitals.routes.js';
 import { doctorsRouter } from './modules/doctors/doctors.routes.js';
 import { encountersRouter } from './modules/encounters/encounters.routes.js';
@@ -74,6 +76,8 @@ export function createApp() {
   api.use(generalLimiter);
   api.use('/auth', authRouter);
   api.use('/me', usersRouter);
+  api.use('/me', patientsRouter);
+  api.use('/me', notificationsRouter);
   api.use('/hospitals', hospitalsRouter);
   api.use('/doctors', doctorsRouter);
   api.use('/encounters', encountersRouter);
