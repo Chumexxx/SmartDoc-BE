@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer';
 import { env } from '../config/env.js';
-import { logger } from '../lib/logger.js';
+import { logger } from '../core/logging/logger.js';
 
 export interface OutgoingEmail {
   to: string;

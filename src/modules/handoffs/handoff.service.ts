@@ -1,14 +1,14 @@
 import type { Encounter, TriageLevel } from '@prisma/client';
-import { prisma } from '../../lib/prisma.js';
-import { conflict, notFound, forbidden } from '../../lib/errors.js';
+import { prisma } from '../../core/database/prisma.js';
+import { conflict, notFound, forbidden } from '../../core/errors/app-error.js';
 import { env } from '../../config/env.js';
-import { logger } from '../../lib/logger.js';
-import { SEVERITY, SLA_MINUTES } from '../triage/levels.js';
-import { notify } from '../notifications/notify.js';
+import { logger } from '../../core/logging/logger.js';
+import { SEVERITY, SLA_MINUTES } from '../triage/triage.model.js';
+import { notify } from '../notifications/notification.service.js';
 import { emitToDoctorPool, emitToEncounter, emitToHospital } from '../../realtime/socket.js';
-import { systemMessage } from '../encounters/messages.js';
-import { hospitalIdsWhere } from '../../auth/policies.js';
-import { generateSummary } from '../ai/engine.js';
+import { systemMessage } from '../encounters/message.service.js';
+import { hospitalIdsWhere } from '../../core/access/policies.js';
+import { generateSummary } from '../ai/ai.service.js';
 
 const deadline = (level: TriageLevel) => new Date(Date.now() + SLA_MINUTES[level] * 60_000);
 

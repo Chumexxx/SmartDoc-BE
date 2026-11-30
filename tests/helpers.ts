@@ -2,9 +2,9 @@ import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { authenticator } from 'otplib';
 import { createApp } from '../src/app.js';
-import { prisma } from '../src/lib/prisma.js';
+import { prisma } from '../src/core/database/prisma.js';
 import { sentEmails } from '../src/integrations/email.js';
-import { hashPassword } from '../src/auth/password.js';
+import { hashPassword } from '../src/modules/auth/password.service.js';
 
 export const app = createApp();
 export const api = () => request(app);

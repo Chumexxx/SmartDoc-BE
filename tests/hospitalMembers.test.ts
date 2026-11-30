@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { api, bearer, createDoctor, createHospital, createPatient, loginWithMfa, PASSWORD, uniqueEmail } from './helpers.js';
 import { sentEmails } from '../src/integrations/email.js';
-import { prisma } from '../src/lib/prisma.js';
+import { prisma } from '../src/core/database/prisma.js';
 
 const inviteToken = (email: string) => [...sentEmails].reverse().find((m) => m.to === email)!.text.match(/\/invite\/([A-Za-z0-9_-]+)/)![1]!;
 

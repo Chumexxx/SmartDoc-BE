@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { HospitalMembership, User, DoctorProfile, Hospital } from '@prisma/client';
-import { MFA_RECOMMENDED_ROLES } from '../../auth/permissions.js';
+import { MFA_RECOMMENDED_ROLES } from '../../core/access/permissions.js';
 
 export const languageEnum = z.enum(['en', 'pcm', 'yo', 'ha', 'ig']);
 export const roleEnum = z.enum(['PATIENT', 'DOCTOR', 'HOSPITAL', 'ADMIN', 'SUPER_ADMIN']);

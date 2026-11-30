@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '../../lib/prisma.js';
-import { defineRoute, idParam } from '../../lib/route.js';
-import { notFound, forbidden } from '../../lib/errors.js';
-import { canAccessEncounter, activeHospitalIds } from '../../auth/policies.js';
-import type { AuthContext } from '../../auth/middleware.js';
+import { prisma } from '../../core/database/prisma.js';
+import { defineRoute, idParam } from '../../core/http/define-route.js';
+import { notFound, forbidden } from '../../core/errors/app-error.js';
+import { canAccessEncounter, activeHospitalIds } from '../../core/access/policies.js';
+import type { AuthContext } from '../../middleware/auth.middleware.js';
 import { audit } from '../audit/audit.service.js';
-import { getObject, signFileUrl, verifyFileSignature } from './storage.js';
+import { getObject, signFileUrl, verifyFileSignature } from './storage.service.js';
 
 export const filesRouter = Router();
 const M = '/files';

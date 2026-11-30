@@ -1,13 +1,13 @@
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { prisma } from '../../lib/prisma.js';
-import { defineRoute, okResponse } from '../../lib/route.js';
-import { badRequest, conflict, forbidden, notFound, tooMany, unauthorized } from '../../lib/errors.js';
-import { authLimiter, otpLimiter } from '../../lib/rateLimit.js';
-import { hashPassword, passwordSchema, verifyPassword } from '../../auth/password.js';
-import { consumeOtp, createOtp } from '../../auth/otp.js';
-import { clearMfa, issueRecoveryCodes, newMfaSecret, recoveryCodesLeft, verifySecondFactor, verifyTotpOnce } from '../../auth/mfa.js';
-import { MFA_RECOMMENDED_ROLES, MFA_REQUIRED_ROLES } from '../../auth/permissions.js';
+import { prisma } from '../../core/database/prisma.js';
+import { defineRoute, okResponse } from '../../core/http/define-route.js';
+import { badRequest, conflict, forbidden, notFound, tooMany, unauthorized } from '../../core/errors/app-error.js';
+import { authLimiter, otpLimiter } from '../../core/http/rate-limit.js';
+import { hashPassword, passwordSchema, verifyPassword } from './password.service.js';
+import { consumeOtp, createOtp } from './otp.service.js';
+import { clearMfa, issueRecoveryCodes, newMfaSecret, recoveryCodesLeft, verifySecondFactor, verifyTotpOnce } from './mfa.service.js';
+import { MFA_RECOMMENDED_ROLES, MFA_REQUIRED_ROLES } from '../../core/access/permissions.js';
 import {
   issueSession,
   revokeAllForUser,
@@ -17,13 +17,13 @@ import {
   verifyPurposeToken,
   REFRESH_TTL_DAYS,
   type IssuedSession,
-} from '../../auth/tokens.js';
+} from './token.service.js';
 import { sendEmail } from '../../integrations/email.js';
-import { sha256 } from '../../lib/crypto.js';
+import { sha256 } from '../../core/security/crypto.js';
 import { env } from '../../config/env.js';
 import { audit } from '../audit/audit.service.js';
 import { joinHospital } from '../hospitals/membership.service.js';
-import { notify } from '../notifications/notify.js';
+import { notify } from '../notifications/notification.service.js';
 import { languageEnum, meDto, meInclude, toMeDto } from '../users/user.dto.js';
 
 export const authRouter = Router();

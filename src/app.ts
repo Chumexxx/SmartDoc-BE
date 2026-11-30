@@ -5,10 +5,10 @@ import cookieParser from 'cookie-parser';
 import { pinoHttp } from 'pino-http';
 import { OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { env } from './config/env.js';
-import { logger } from './lib/logger.js';
-import { errorHandler, notFoundHandler } from './lib/errors.js';
-import { generalLimiter } from './lib/rateLimit.js';
-import { registry } from './lib/route.js';
+import { logger } from './core/logging/logger.js';
+import { errorHandler, notFoundHandler } from './core/errors/error-handler.js';
+import { generalLimiter } from './core/http/rate-limit.js';
+import { registry } from './core/http/define-route.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
 import { hospitalsRouter } from './modules/hospitals/hospitals.routes.js';
@@ -21,9 +21,9 @@ import { paymentsRouter, paystackWebhook } from './modules/payments/payments.rou
 import { adminRouter } from './modules/admin/admin.routes.js';
 import { analyticsRouter } from './modules/analytics/analytics.routes.js';
 import { supportRouter } from './modules/support/support.routes.js';
-import { supportAdminRouter } from './modules/support/support.admin.routes.js';
-import { supportMetricsRouter } from './modules/support/support.metrics.js';
-import { helpAdminRouter, helpRouter } from './modules/support/help.routes.js';
+import { supportAdminRouter } from './modules/support/support-admin.routes.js';
+import { supportMetricsRouter } from './modules/support/support-metrics.routes.js';
+import { helpAdminRouter, helpRouter } from './modules/help/help.routes.js';
 
 export function buildOpenApiDocument() {
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({

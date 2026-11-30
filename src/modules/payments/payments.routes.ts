@@ -1,15 +1,15 @@
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { prisma } from '../../lib/prisma.js';
+import { prisma } from '../../core/database/prisma.js';
 import { env } from '../../config/env.js';
-import { defineRoute, idParam } from '../../lib/route.js';
-import { AppError, badRequest, forbidden, notFound } from '../../lib/errors.js';
-import { hmacSha512Hex, randomToken, safeEqual } from '../../lib/crypto.js';
-import { logger } from '../../lib/logger.js';
+import { defineRoute, idParam } from '../../core/http/define-route.js';
+import { AppError, badRequest, forbidden, notFound } from '../../core/errors/app-error.js';
+import { hmacSha512Hex, randomToken, safeEqual } from '../../core/security/crypto.js';
+import { logger } from '../../core/logging/logger.js';
 import { audit } from '../audit/audit.service.js';
-import { systemMessage } from '../encounters/messages.js';
+import { systemMessage } from '../encounters/message.service.js';
 import { emitToEncounter } from '../../realtime/socket.js';
-import { notify } from '../notifications/notify.js';
+import { notify } from '../notifications/notification.service.js';
 
 export const paymentsRouter = Router();
 const M = '/payments';

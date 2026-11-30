@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Attachment, Encounter, Message, TriageAssessment, User } from '@prisma/client';
-import { decryptNullable } from '../../lib/crypto.js';
+import { decryptNullable } from '../../core/security/crypto.js';
 import { personDto, toPersonDto, languageEnum } from '../users/user.dto.js';
 
 export const triageLevelEnum = z.enum(['RED', 'ORANGE', 'YELLOW', 'GREEN']);

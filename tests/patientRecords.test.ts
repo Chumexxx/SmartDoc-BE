@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { api, bearer, createDoctor, createHospital, createPatient } from './helpers.js';
-import { prisma } from '../src/lib/prisma.js';
+import { prisma } from '../src/core/database/prisma.js';
 
 async function treatedCase() {
   const hospital = await createHospital();

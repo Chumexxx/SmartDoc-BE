@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Allergy, Condition, Medication, PatientProfile } from '@prisma/client';
-import { decryptNullable, encryptNullable } from '../../lib/crypto.js';
+import { decryptNullable, encryptNullable } from '../../core/security/crypto.js';
 
 export const sexEnum = z.enum(['MALE', 'FEMALE', 'INTERSEX', 'UNDISCLOSED']);
 export const genotypeEnum = z.enum(['AA', 'AS', 'AC', 'SS', 'SC', 'UNKNOWN']);

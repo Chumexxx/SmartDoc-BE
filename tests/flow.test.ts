@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { api, bearer, createDoctor, createHospital, createPatient } from './helpers.js';
-import { prisma } from '../src/lib/prisma.js';
+import { prisma } from '../src/core/database/prisma.js';
 import { escalateOverdueHandoffs } from '../src/modules/handoffs/handoff.service.js';
 import { sentSms } from '../src/integrations/sms.js';
 import { env } from '../src/config/env.js';
-import { hmacSha512Hex } from '../src/lib/crypto.js';
+import { hmacSha512Hex } from '../src/core/security/crypto.js';
 
 describe('AI intake → triage → doctor handoff', () => {
   it('a Pidgin red-flag message triggers an emergency, pages doctors, and a doctor takes over without payment', async () => {

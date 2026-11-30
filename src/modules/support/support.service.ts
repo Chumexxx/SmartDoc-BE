@@ -1,12 +1,12 @@
 import { randomInt } from 'node:crypto';
 import type { Prisma, SupportAuthor, SupportCategory, SupportPriority, SupportSource, SupportStatus, SupportTicket, User } from '@prisma/client';
-import { prisma } from '../../lib/prisma.js';
-import { badRequest, conflict, notFound } from '../../lib/errors.js';
-import { decrypt, encrypt, randomToken, sha256 } from '../../lib/crypto.js';
+import { prisma } from '../../core/database/prisma.js';
+import { badRequest, conflict, notFound } from '../../core/errors/app-error.js';
+import { decrypt, encrypt, randomToken, sha256 } from '../../core/security/crypto.js';
 import { env } from '../../config/env.js';
 import { sendEmail } from '../../integrations/email.js';
-import { notify } from '../notifications/notify.js';
-import { ADMIN_SLA, slaState } from '../analytics/sla.js';
+import { notify } from '../notifications/notification.service.js';
+import { ADMIN_SLA, slaState } from '../analytics/analytics.sla.js';
 import {
   AUTO_CLOSE_RESOLVED_DAYS,
   AUTO_RESOLVE_WAITING_DAYS,
@@ -17,7 +17,7 @@ import {
   SUPPORT_CATEGORIES,
   SUPPORT_SLA_HOURS,
 } from './support.config.js';
-import { autoPriority, looksLikeEmergency, redactSensitive } from './support.text.js';
+import { autoPriority, looksLikeEmergency, redactSensitive } from './support.rules.js';
 
 const DAY = 86400_000;
 const HOUR = 3600_000;

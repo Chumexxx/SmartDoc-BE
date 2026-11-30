@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '../../lib/prisma.js';
-import { defineRoute, idParam, okResponse } from '../../lib/route.js';
-import { badRequest, forbidden, notFound } from '../../lib/errors.js';
+import { prisma } from '../../core/database/prisma.js';
+import { defineRoute, idParam, okResponse } from '../../core/http/define-route.js';
+import { badRequest, forbidden, notFound } from '../../core/errors/app-error.js';
 import { audit } from '../audit/audit.service.js';
-import { hospitalIdsWhere } from '../../auth/policies.js';
+import { hospitalIdsWhere } from '../../core/access/policies.js';
 import { endMembership } from '../hospitals/membership.service.js';
 
 export const doctorsRouter = Router();

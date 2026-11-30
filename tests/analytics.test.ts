@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, bearer, createDoctor, createHospital, createPatient, createPlatformAdmin } from './helpers.js';
-import { prisma } from '../src/lib/prisma.js';
-import { resolveRange } from '../src/modules/analytics/range.js';
-import { metric } from '../src/modules/analytics/metrics.js';
-import { slaState } from '../src/modules/analytics/sla.js';
+import { prisma } from '../src/core/database/prisma.js';
+import { resolveRange } from '../src/modules/analytics/analytics.range.js';
+import { metric } from '../src/modules/analytics/analytics.metrics.js';
+import { slaState } from '../src/modules/analytics/analytics.sla.js';
 
 let admin: { token: string; id: string };
 beforeAll(async () => {

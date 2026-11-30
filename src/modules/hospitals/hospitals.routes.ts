@@ -1,18 +1,18 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
-import { prisma } from '../../lib/prisma.js';
-import { defineRoute, okResponse, pageQuery, paginate } from '../../lib/route.js';
-import { badRequest, notFound } from '../../lib/errors.js';
-import { assertHospitalRole } from '../../auth/policies.js';
+import { prisma } from '../../core/database/prisma.js';
+import { defineRoute, okResponse, pageQuery, paginate } from '../../core/http/define-route.js';
+import { badRequest, notFound } from '../../core/errors/app-error.js';
+import { assertHospitalRole } from '../../core/access/policies.js';
 import { audit } from '../audit/audit.service.js';
 import { auditFilters, auditRowDto, queryAudit } from '../audit/audit.query.js';
-import { createInvite, inviteInput, parseRoster } from './invites.js';
+import { createInvite, inviteInput, parseRoster } from './invite.service.js';
 import { endMembership } from './membership.service.js';
-import { closeHospital } from '../users/deletion.service.js';
-import { verifyPassword } from '../../auth/password.js';
-import { verifySecondFactor } from '../../auth/mfa.js';
-import { DOC_TYPES, ROSTER_TYPES, memoryUpload, putObject, sniffType } from '../files/storage.js';
+import { closeHospital } from '../users/account-deletion.service.js';
+import { verifyPassword } from '../auth/password.service.js';
+import { verifySecondFactor } from '../auth/mfa.service.js';
+import { DOC_TYPES, ROSTER_TYPES, memoryUpload, putObject, sniffType } from '../files/storage.service.js';
 import { encounterPeopleInclude, encounterStatusEnum, encounterSummaryDto, toEncounterSummary, triageLevelEnum } from '../encounters/encounter.dto.js';
 import { ageFrom } from '../patients/patient.dto.js';
 

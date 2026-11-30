@@ -7,9 +7,9 @@ import { writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { authenticator } from 'otplib';
 import { env } from '../config/env.js';
-import { prisma } from '../lib/prisma.js';
-import { hashPassword } from '../auth/password.js';
-import { encrypt } from '../lib/crypto.js';
+import { prisma } from '../core/database/prisma.js';
+import { hashPassword } from '../modules/auth/password.service.js';
+import { encrypt } from '../core/security/crypto.js';
 
 if (env.isProd) throw new Error('Refusing to seed a production database');
 

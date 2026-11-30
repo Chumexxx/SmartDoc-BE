@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, bearer, createPatient, createPlatformAdmin, login } from './helpers.js';
-import { prisma } from '../src/lib/prisma.js';
+import { prisma } from '../src/core/database/prisma.js';
 import { env } from '../src/config/env.js';
 
 let superAdmin: { token: string; id: string };

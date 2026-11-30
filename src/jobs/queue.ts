@@ -1,6 +1,6 @@
 import PgBoss from 'pg-boss';
 import { env } from '../config/env.js';
-import { logger } from '../lib/logger.js';
+import { logger } from '../core/logging/logger.js';
 import { escalateOverdueHandoffs } from '../modules/handoffs/handoff.service.js';
 import { escalateSupport, tidySupport } from '../modules/support/support.service.js';
 

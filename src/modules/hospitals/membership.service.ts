@@ -1,8 +1,8 @@
 import type { MembershipEndedBy, MembershipRole } from '@prisma/client';
-import { prisma } from '../../lib/prisma.js';
-import { badRequest, notFound } from '../../lib/errors.js';
+import { prisma } from '../../core/database/prisma.js';
+import { badRequest, notFound } from '../../core/errors/app-error.js';
 import { sendEmail } from '../../integrations/email.js';
-import { notify } from '../notifications/notify.js';
+import { notify } from '../notifications/notification.service.js';
 import { requeueEncounter } from '../handoffs/handoff.service.js';
 
 /**

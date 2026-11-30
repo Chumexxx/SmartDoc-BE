@@ -9,8 +9,8 @@
  * users to platform admin; platform admins cannot create other admins or touch the super admin.
  */
 import { parseArgs } from 'node:util';
-import { prisma } from '../lib/prisma.js';
-import { hashPassword, passwordSchema } from '../auth/password.js';
+import { prisma } from '../core/database/prisma.js';
+import { hashPassword, passwordSchema } from '../modules/auth/password.service.js';
 import { audit } from '../modules/audit/audit.service.js';
 
 const { values } = parseArgs({ options: { email: { type: 'string' }, first: { type: 'string' }, last: { type: 'string' } } });

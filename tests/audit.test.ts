@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { api, bearer, createDoctor, createHospital, createPatient, createPlatformAdmin } from './helpers.js';
-import { prisma } from '../src/lib/prisma.js';
+import { prisma } from '../src/core/database/prisma.js';
 import { verifyChain, stableStringify } from '../src/modules/audit/audit.service.js';
 
 describe('audit trail', () => {

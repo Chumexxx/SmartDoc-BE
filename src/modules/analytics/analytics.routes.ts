@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { defineRoute } from '../../lib/route.js';
+import { defineRoute } from '../../core/http/define-route.js';
 import { audit } from '../audit/audit.service.js';
 import * as A from './analytics.service.js';
-import { distributionDto, metricDto, cached } from './metrics.js';
-import { rangeDto, rangeQuery, resolveRange, toRangeDto, type RangeQuery } from './range.js';
+import { distributionDto, metricDto, cached } from './analytics.metrics.js';
+import { rangeDto, rangeQuery, resolveRange, toRangeDto, type RangeQuery } from './analytics.range.js';
 
 /**
  * Platform analytics for administrators: aggregates only, never clinical content. One period engine

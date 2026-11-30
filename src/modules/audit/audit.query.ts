@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
-import { prisma } from '../../lib/prisma.js';
-import { describeAction, isClinicalAccess } from './actions.js';
+import { prisma } from '../../core/database/prisma.js';
+import { describeAction, isClinicalAccess } from './audit.model.js';
 
 export const auditFilters = z.object({
   page: z.coerce.number().int().min(1).default(1),

@@ -1,6 +1,6 @@
 import { AccessToken } from 'livekit-server-sdk';
 import { env } from '../config/env.js';
-import { AppError } from '../lib/errors.js';
+import { AppError } from '../core/errors/app-error.js';
 
 export const livekitConfigured = () => !!(env.LIVEKIT_URL && env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET);
 

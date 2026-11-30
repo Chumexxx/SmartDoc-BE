@@ -1,16 +1,16 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import type { SupportTicket } from '@prisma/client';
-import { prisma } from '../../lib/prisma.js';
-import { defineRoute, idParam } from '../../lib/route.js';
-import { badRequest, notFound } from '../../lib/errors.js';
-import { safeEqual, sha256 } from '../../lib/crypto.js';
-import { otpLimiter } from '../../lib/rateLimit.js';
+import { prisma } from '../../core/database/prisma.js';
+import { defineRoute, idParam } from '../../core/http/define-route.js';
+import { badRequest, notFound } from '../../core/errors/app-error.js';
+import { safeEqual, sha256 } from '../../core/security/crypto.js';
+import { otpLimiter } from '../../core/http/rate-limit.js';
 import { audit } from '../audit/audit.service.js';
-import { DOC_TYPES, memoryUpload, putObject, sniffType } from '../files/storage.js';
+import { DOC_TYPES, memoryUpload, putObject, sniffType } from '../files/storage.service.js';
 import { ATTACHMENT_MAX_MB, EMERGENCY_NOTICE, MESSAGE_MAX, SUPPORT_CATEGORIES, SUPPORT_CONTACT, SUPPORT_SLA_HOURS } from './support.config.js';
 import { createTicket, customerView, loadWithMessages, rateTicket, requesterReply, requesterResolve } from './support.service.js';
-import { looksLikeEmergency } from './support.text.js';
+import { looksLikeEmergency } from './support.rules.js';
 
 /**
  * Contact & support for everyone: signed-in users (any role) open and follow tickets in the app; people without an

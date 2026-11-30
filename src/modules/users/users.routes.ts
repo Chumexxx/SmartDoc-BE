@@ -1,14 +1,14 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '../../lib/prisma.js';
-import { defineRoute, idParam, okResponse, pageQuery, paginate } from '../../lib/route.js';
-import { badRequest, notFound } from '../../lib/errors.js';
-import { verifyPassword } from '../../auth/password.js';
-import { verifySecondFactor } from '../../auth/mfa.js';
-import { assertCanDelete, deleteOwnAccount, deletionPreview } from './deletion.service.js';
-import { decryptNullable } from '../../lib/crypto.js';
+import { prisma } from '../../core/database/prisma.js';
+import { defineRoute, idParam, okResponse, pageQuery, paginate } from '../../core/http/define-route.js';
+import { badRequest, notFound } from '../../core/errors/app-error.js';
+import { verifyPassword } from '../auth/password.service.js';
+import { verifySecondFactor } from '../auth/mfa.service.js';
+import { assertCanDelete, deleteOwnAccount, deletionPreview } from './account-deletion.service.js';
+import { decryptNullable } from '../../core/security/crypto.js';
 import { audit } from '../audit/audit.service.js';
-import { describeAction } from '../audit/actions.js';
+import { describeAction } from '../audit/audit.model.js';
 import { languageEnum, meDto, meInclude, toMeDto } from './user.dto.js';
 import { patientProfileDto, patientProfileUpdate, profileInclude, toPatientProfileDto, toProfileWrite } from '../patients/patient.dto.js';
 

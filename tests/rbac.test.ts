@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, bearer, createDoctor, createHospital, createPatient, createPlatformAdmin } from './helpers.js';
-import { prisma } from '../src/lib/prisma.js';
+import { prisma } from '../src/core/database/prisma.js';
 
 type Who = 'anon' | 'patient' | 'doctor' | 'hadmin' | 'admin';
 let tokens: Record<Exclude<Who, 'anon'>, string>;

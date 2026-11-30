@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, bearer, createPatient, createPlatformAdmin } from './helpers.js';
-import { prisma } from '../src/lib/prisma.js';
+import { prisma } from '../src/core/database/prisma.js';
 import { sentEmails } from '../src/integrations/email.js';
 import { escalateSupport, tidySupport } from '../src/modules/support/support.service.js';
-import { autoPriority, redactSensitive, renderTemplate } from '../src/modules/support/support.text.js';
-import { seedHelpContent } from '../src/modules/support/help.content.js';
+import { autoPriority, redactSensitive, renderTemplate } from '../src/modules/support/support.rules.js';
+import { seedHelpContent } from '../src/modules/help/help.content.js';
 
 let admin: { token: string; id: string };
 beforeAll(async () => {

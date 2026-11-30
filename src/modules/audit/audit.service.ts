@@ -1,8 +1,8 @@
 import type { Request } from 'express';
 import type { AuditLog, Prisma } from '@prisma/client';
-import { prisma } from '../../lib/prisma.js';
-import { logger } from '../../lib/logger.js';
-import { sha256 } from '../../lib/crypto.js';
+import { prisma } from '../../core/database/prisma.js';
+import { logger } from '../../core/logging/logger.js';
+import { sha256 } from '../../core/security/crypto.js';
 
 export interface AuditEntry {
   action: string;

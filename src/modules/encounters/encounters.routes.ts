@@ -1,22 +1,22 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
-import { prisma } from '../../lib/prisma.js';
+import { prisma } from '../../core/database/prisma.js';
 import { env } from '../../config/env.js';
-import { defineRoute, idParam, okResponse, pageQuery, paginate } from '../../lib/route.js';
-import { badRequest, forbidden } from '../../lib/errors.js';
-import { aiLimiter } from '../../lib/rateLimit.js';
-import { isEncounterParticipant, loadAccessibleEncounter } from '../../auth/policies.js';
+import { defineRoute, idParam, okResponse, pageQuery, paginate } from '../../core/http/define-route.js';
+import { badRequest, forbidden } from '../../core/errors/app-error.js';
+import { aiLimiter } from '../../core/http/rate-limit.js';
+import { isEncounterParticipant, loadAccessibleEncounter } from '../../core/access/policies.js';
 import { audit } from '../audit/audit.service.js';
 import { emitToEncounter } from '../../realtime/socket.js';
-import { runIntake } from '../ai/engine.js';
-import { getStt } from '../ai/stt.js';
+import { runIntake } from '../ai/ai.service.js';
+import { getStt } from '../ai/stt.client.js';
 import { requestDoctor } from '../handoffs/handoff.service.js';
-import { AUDIO_TYPES, IMAGE_TYPES, VIDEO_TYPES, memoryUpload, putObject, sniffType } from '../files/storage.js';
+import { AUDIO_TYPES, IMAGE_TYPES, VIDEO_TYPES, memoryUpload, putObject, sniffType } from '../files/storage.service.js';
 
 const MAX_MB = { voice: 15, image: 15, video: 50 } as const;
 import { languageEnum } from '../users/user.dto.js';
-import { postMessage, systemMessage } from './messages.js';
+import { postMessage, systemMessage } from './message.service.js';
 import {
   encounterPeopleInclude,
   encounterStatusEnum,

@@ -2,12 +2,12 @@ import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import { z } from 'zod';
 import { env } from '../config/env.js';
-import { verifyAccessToken } from '../auth/tokens.js';
-import { MFA_REQUIRED_ROLES } from '../auth/permissions.js';
-import { canAccessEncounter, hospitalIdsWhere } from '../auth/policies.js';
-import type { AuthContext } from '../auth/middleware.js';
-import { prisma } from '../lib/prisma.js';
-import { logger } from '../lib/logger.js';
+import { verifyAccessToken } from '../modules/auth/token.service.js';
+import { MFA_REQUIRED_ROLES } from '../core/access/permissions.js';
+import { canAccessEncounter, hospitalIdsWhere } from '../core/access/policies.js';
+import type { AuthContext } from '../middleware/auth.middleware.js';
+import { prisma } from '../core/database/prisma.js';
+import { logger } from '../core/logging/logger.js';
 
 /**
  * Rooms:

@@ -1,9 +1,9 @@
 import { Prisma, type TriageLevel } from '@prisma/client';
-import { prisma } from '../../lib/prisma.js';
-import { SLA_MINUTES } from '../triage/levels.js';
-import { compare, metric, num, pct, toDistribution, type Distribution } from './metrics.js';
-import type { ResolvedRange, Window } from './range.js';
-import { ADMIN_SLA, slaState } from './sla.js';
+import { prisma } from '../../core/database/prisma.js';
+import { SLA_MINUTES } from '../triage/triage.model.js';
+import { compare, metric, num, pct, toDistribution, type Distribution } from './analytics.metrics.js';
+import type { ResolvedRange, Window } from './analytics.range.js';
+import { ADMIN_SLA, slaState } from './analytics.sla.js';
 
 /*
  * Analytics over clinical operations. Every function takes a resolved Lagos-time window. Counts use Prisma;
