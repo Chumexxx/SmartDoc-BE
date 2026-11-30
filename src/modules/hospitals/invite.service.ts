@@ -2,7 +2,7 @@ import type { MembershipRole } from '@prisma/client';
 import { parse } from 'csv-parse/sync';
 import XLSX from 'xlsx';
 import { z } from 'zod';
-import { prisma } from '../../core/database/prisma.js';
+import { membershipsRepository as repo } from './memberships.repository.js';
 import { randomToken, sha256 } from '../../core/security/crypto.js';
 import { sendEmail } from '../../integrations/email.js';
 import { env } from '../../config/env.js';
@@ -24,31 +24,25 @@ export type InviteInput = z.output<typeof inviteInput>;
  * them in plain text. The recipient sets their own password via a single-use link.
  */
 export async function createInvite(hospitalId: string, sentById: string, input: InviteInput) {
-  const hospital = await prisma.hospital.findUniqueOrThrow({ where: { id: hospitalId } });
+  const hospital = await repo.hospital(hospitalId);
   // Someone who already has a SmartDoc account (e.g. a doctor moving from another hospital) joins with that account.
-  const existing = await prisma.user.findUnique({ where: { email: input.email }, include: { memberships: { where: { hospitalId } } } });
+  const existing = await repo.userWithMembershipAt(input.email, hospitalId);
   if (existing) {
     if (input.role === 'DOCTOR' && existing.role !== 'DOCTOR') throw badRequest(`${input.email} has a SmartDoc account that isn't a doctor account`);
     if (input.role === 'ADMIN' && existing.role !== 'HOSPITAL') throw badRequest(`${input.email} has a SmartDoc account that can't administer a hospital`);
     if (existing.memberships[0]?.active) throw conflict(`${input.email} is already part of ${hospital.name}`);
   }
-  await prisma.invite.updateMany({
-    where: { hospitalId, email: input.email, acceptedAt: null, revokedAt: null },
-    data: { revokedAt: new Date() },
-  });
   const token = randomToken(32);
-  const invite = await prisma.invite.create({
-    data: {
-      hospitalId,
-      sentById,
-      email: input.email,
-      firstName: input.firstName,
-      lastName: input.lastName,
-      role: input.role as MembershipRole,
-      specialty: input.specialty,
-      tokenHash: sha256(token),
-      expiresAt: new Date(Date.now() + INVITE_TTL_DAYS * 86400_000),
-    },
+  const invite = await repo.replaceInvite({
+    hospitalId,
+    sentById,
+    email: input.email,
+    firstName: input.firstName,
+    lastName: input.lastName,
+    role: input.role as MembershipRole,
+    specialty: input.specialty,
+    tokenHash: sha256(token),
+    expiresAt: new Date(Date.now() + INVITE_TTL_DAYS * 86400_000),
   });
   const roleLabel = input.role === 'DOCTOR' ? 'a doctor' : 'an administrator';
   const action = existing

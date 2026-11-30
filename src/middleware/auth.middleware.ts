@@ -3,7 +3,7 @@ import type { Role } from '@prisma/client';
 import { verifyAccessToken } from '../modules/auth/token.service.js';
 import { hasPermission, MFA_REQUIRED_ROLES, type Permission } from '../core/access/permissions.js';
 import { forbidden, unauthorized, AppError } from '../core/errors/app-error.js';
-import { prisma } from '../core/database/prisma.js';
+import { accessRepository } from '../core/access/access.repository.js';
 import { env } from '../config/env.js';
 
 export interface AuthContext {
@@ -33,7 +33,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   const token = readBearer(req);
   if (!token) return next(unauthorized());
   const claims = verifyAccessToken(token);
-  const user = await prisma.user.findUnique({ where: { id: claims.sub }, select: { status: true, role: true } });
+  const user = await accessRepository.sessionUser(claims.sub);
   if (!user || user.status !== 'ACTIVE' || user.role !== claims.role) return next(unauthorized('Session is no longer valid'));
   req.auth = { userId: claims.sub, role: claims.role, mfa: claims.mfa, sessionId: claims.sid };
   next();

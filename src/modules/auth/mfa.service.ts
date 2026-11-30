@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { authenticator } from 'otplib';
 import type { User } from '@prisma/client';
-import { prisma } from '../../core/database/prisma.js';
+import { credentialsRepository as repo } from './credentials.repository.js';
 import { decrypt, encrypt, hmacSha256 } from '../../core/security/crypto.js';
 import { env } from '../../config/env.js';
 
@@ -43,11 +43,7 @@ export async function verifyTotpOnce(user: Pick<User, 'id' | 'mfaSecretEnc'>, co
   if (!secretEnc || !/^\d{6}$/.test(clean(code))) return false;
   const step = matchingStep(secretEnc, code);
   if (step === null) return false;
-  const claimed = await prisma.user.updateMany({
-    where: { id: user.id, OR: [{ mfaLastStep: null }, { mfaLastStep: { lt: BigInt(step) } }] },
-    data: { mfaLastStep: BigInt(step) },
-  });
-  return claimed.count === 1;
+  return repo.claimTotpStep(user.id, BigInt(step));
 }
 
 // ─── Recovery codes ────────────────────────────────────────────────────────
@@ -63,26 +59,19 @@ function newRecoveryCode() {
 /** Replace every recovery code with a fresh set; returns the plain codes to show once. */
 export async function issueRecoveryCodes(userId: string): Promise<string[]> {
   const codes = Array.from({ length: RECOVERY_CODE_COUNT }, newRecoveryCode);
-  await prisma.$transaction([
-    prisma.mfaRecoveryCode.deleteMany({ where: { userId } }),
-    prisma.mfaRecoveryCode.createMany({ data: codes.map((c) => ({ userId, codeHash: hashRecovery(c) })) }),
-  ]);
+  await repo.replaceRecoveryCodes(userId, codes.map(hashRecovery));
   return codes;
 }
 
 export async function consumeRecoveryCode(userId: string, code: string): Promise<boolean> {
   if (normaliseRecovery(code).length !== 10) return false;
-  const used = await prisma.mfaRecoveryCode.updateMany({ where: { userId, codeHash: hashRecovery(code), usedAt: null }, data: { usedAt: new Date() } });
-  return used.count === 1;
+  return repo.useRecoveryCode(userId, hashRecovery(code));
 }
 
-export const recoveryCodesLeft = (userId: string) => prisma.mfaRecoveryCode.count({ where: { userId, usedAt: null } });
+export const recoveryCodesLeft = (userId: string) => repo.recoveryCodesLeft(userId);
 
 export async function clearMfa(userId: string) {
-  await prisma.$transaction([
-    prisma.user.update({ where: { id: userId }, data: { mfaSecretEnc: null, mfaEnabledAt: null, mfaPendingSecretEnc: null, mfaLastStep: null, mfaFailedCount: 0 } }),
-    prisma.mfaRecoveryCode.deleteMany({ where: { userId } }),
-  ]);
+  await repo.clearMfa(userId);
 }
 
 /** A second factor: a current authenticator code, or an unused recovery code. */

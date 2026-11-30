@@ -33,6 +33,13 @@ export const encountersRepository = {
   markReadExcept: (encounterId: string, readerId: string, at: Date) =>
     prisma.message.updateMany({ where: { encounterId, readAt: null, OR: [{ senderId: null }, { senderId: { not: readerId } }] }, data: { readAt: at } }),
 
+  /** Store a message (already encrypted) and bump the consultation's last-activity time. */
+  createMessage: async (data: Prisma.MessageUncheckedCreateInput) => {
+    const msg = await prisma.message.create({ data, include: { attachment: true } });
+    await prisma.encounter.update({ where: { id: data.encounterId }, data: { lastMessageAt: msg.createdAt } });
+    return msg;
+  },
+
   close: (id: string, reason?: string) =>
     prisma.$transaction([
       prisma.encounter.update({ where: { id }, data: { status: 'CLOSED', closedAt: new Date(), closedReason: reason } }),

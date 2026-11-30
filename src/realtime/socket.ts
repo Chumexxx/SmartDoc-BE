@@ -6,7 +6,7 @@ import { verifyAccessToken } from '../modules/auth/token.service.js';
 import { MFA_REQUIRED_ROLES } from '../core/access/permissions.js';
 import { canAccessEncounter, hospitalIdsWhere } from '../core/access/policies.js';
 import type { AuthContext } from '../middleware/auth.middleware.js';
-import { prisma } from '../core/database/prisma.js';
+import { accessRepository } from '../core/access/access.repository.js';
 import { logger } from '../core/logging/logger.js';
 
 /**
@@ -32,7 +32,7 @@ export function initRealtime(server: HttpServer) {
     try {
       const token = (socket.handshake.auth?.token as string | undefined) ?? '';
       const claims = verifyAccessToken(token);
-      const user = await prisma.user.findUnique({ where: { id: claims.sub }, select: { status: true } });
+      const user = await accessRepository.sessionUser(claims.sub);
       if (user?.status !== 'ACTIVE') return next(new Error('unauthorized'));
       if (MFA_REQUIRED_ROLES.has(claims.role) && !claims.mfa) return next(new Error('mfa_required'));
       socket.data.auth = { userId: claims.sub, role: claims.role, mfa: claims.mfa, sessionId: claims.sid } satisfies AuthContext;
@@ -46,8 +46,7 @@ export function initRealtime(server: HttpServer) {
     const auth = socket.data.auth as AuthContext;
     await socket.join(`user:${auth.userId}`);
     if (auth.role === 'DOCTOR') {
-      const doc = await prisma.doctorProfile.findUnique({ where: { userId: auth.userId } });
-      if (doc?.verificationStatus === 'VERIFIED') await socket.join('doctors:pool');
+      if ((await accessRepository.doctorVerification(auth.userId)) === 'VERIFIED') await socket.join('doctors:pool');
     }
     if (auth.role === 'HOSPITAL' || auth.role === 'DOCTOR') {
       for (const h of await hospitalIdsWhere(auth.userId, ['ADMIN', 'DOCTOR'])) await socket.join(`hospital:${h}`);
@@ -56,7 +55,7 @@ export function initRealtime(server: HttpServer) {
     socket.on('encounter:join', async (raw, ack?: (r: { ok: boolean }) => void) => {
       const parsed = z.object({ encounterId: z.uuid() }).safeParse(raw);
       if (!parsed.success) return ack?.({ ok: false });
-      const encounter = await prisma.encounter.findUnique({ where: { id: parsed.data.encounterId } });
+      const encounter = await accessRepository.encounter(parsed.data.encounterId);
       if (!encounter || !(await canAccessEncounter(auth, encounter))) return ack?.({ ok: false });
       await socket.join(`encounter:${encounter.id}`);
       ack?.({ ok: true });

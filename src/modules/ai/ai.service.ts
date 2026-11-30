@@ -1,5 +1,5 @@
 import type { Encounter, TriageLevel } from '@prisma/client';
-import { prisma } from '../../core/database/prisma.js';
+import { aiRepository as repo } from './ai.repository.js';
 import { logger } from '../../core/logging/logger.js';
 import { decryptNullable, encryptJson } from '../../core/security/crypto.js';
 import { emitToEncounter } from '../../realtime/socket.js';
@@ -25,10 +25,7 @@ const AI_DOWN_TEXT =
 
 /** Patient facts the AI may use. Kept short and free of identifiers (no name, phone or address). */
 export async function buildPatientContext(patientId: string, language: string): Promise<string> {
-  const p = await prisma.patientProfile.findUnique({
-    where: { userId: patientId },
-    include: { allergies: true, medications: { where: { active: true } }, conditions: true },
-  });
+  const p = await repo.patientProfile(patientId);
   const lines = ['## About this patient (from their SmartDoc profile; may be incomplete)'];
   lines.push(`Preferred language: ${language}`);
   if (p) {
@@ -46,7 +43,7 @@ export async function buildPatientContext(patientId: string, language: string): 
 }
 
 async function loadHistory(encounterId: string): Promise<ChatTurn[]> {
-  const messages = await prisma.message.findMany({ where: { encounterId }, orderBy: { createdAt: 'asc' }, take: 200 });
+  const messages = await repo.conversation(encounterId);
   const turns: ChatTurn[] = [];
   for (const m of messages) {
     const text = decryptNullable(m.bodyEnc) ?? decryptNullable(m.transcriptEnc);
@@ -65,10 +62,10 @@ async function loadHistory(encounterId: string): Promise<ChatTurn[]> {
 }
 
 async function recordTriage(encounter: Encounter, level: TriageLevel, redFlags: string[], rationale: string, source: string, modelVersion?: string) {
-  await prisma.triageAssessment.create({ data: { encounterId: encounter.id, level, redFlags, rationale, source, modelVersion } });
+  await repo.addTriage({ encounterId: encounter.id, level, redFlags, rationale, source, modelVersion });
   const final = mostSevere(encounter.triageLevel, level)!;
   if (final !== encounter.triageLevel) {
-    await prisma.encounter.update({ where: { id: encounter.id }, data: { triageLevel: final } });
+    await repo.updateEncounter(encounter.id, { triageLevel: final });
     encounter.triageLevel = final;
     emitToEncounter(encounter.id, 'encounter:updated', { id: encounter.id, triageLevel: final });
   }
@@ -90,7 +87,7 @@ export interface IntakeOutcome {
  *  3. If the AI is unavailable, the case goes straight to a doctor.
  */
 export async function runIntake(encounterId: string, latestText: string | null): Promise<IntakeOutcome> {
-  let encounter = await prisma.encounter.findUniqueOrThrow({ where: { id: encounterId } });
+  let encounter = await repo.encounter(encounterId);
   let emergency = false;
   let handedOff = false;
 
@@ -108,7 +105,7 @@ export async function runIntake(encounterId: string, latestText: string | null):
     }
   }
 
-  encounter = await prisma.encounter.findUniqueOrThrow({ where: { id: encounterId } });
+  encounter = await repo.encounter(encounterId);
   if (encounter.status !== 'AI_INTAKE' && encounter.status !== 'AWAITING_DOCTOR') {
     return { aiMessage: null, emergency, triageLevel: encounter.triageLevel, handedOff };
   }
@@ -119,13 +116,10 @@ export async function runIntake(encounterId: string, latestText: string | null):
     const result = await llm.intakeTurn(context, history);
 
     const aiMessage = await postMessage({ encounterId, senderType: 'AI', text: result.reply });
-    await prisma.encounter.update({
-      where: { id: encounterId },
-      data: {
-        language: result.language,
-        ...(result.chief_complaint && !encounter.chiefComplaint ? { chiefComplaint: result.chief_complaint.slice(0, 200) } : {}),
-        ...(result.title && encounter.title === 'New consultation' ? { title: result.title.slice(0, 80) } : {}),
-      },
+    await repo.updateEncounter(encounterId, {
+      language: result.language,
+      ...(result.chief_complaint && !encounter.chiefComplaint ? { chiefComplaint: result.chief_complaint.slice(0, 200) } : {}),
+      ...(result.title && encounter.title === 'New consultation' ? { title: result.title.slice(0, 80) } : {}),
     });
     encounter.language = result.language;
 
@@ -154,11 +148,11 @@ export async function runIntake(encounterId: string, latestText: string | null):
 
 /** Structured handover note for the accepting doctor. Re-generated when called again. */
 export async function generateSummary(encounterId: string) {
-  const encounter = await prisma.encounter.findUniqueOrThrow({ where: { id: encounterId } });
+  const encounter = await repo.encounter(encounterId);
   const history = await loadHistory(encounterId);
   if (!history.some((t) => t.role === 'user')) return null;
   const transcript = history.map((t) => `${t.role === 'user' ? 'Patient' : 'Assistant'}: ${t.text}`).join('\n');
   const llm = getLlm();
   const content = await llm.summarise(await buildPatientContext(encounter.patientId, encounter.language), transcript);
-  return prisma.clinicalSummary.create({ data: { encounterId, contentEnc: encryptJson(content), modelVersion: llm.name } });
+  return repo.addSummary({ encounterId, contentEnc: encryptJson(content), modelVersion: llm.name });
 }

@@ -1,32 +1,20 @@
 import type { Encounter } from '@prisma/client';
-import { prisma } from '../database/prisma.js';
+import { accessRepository as repo } from './access.repository.js';
 import { notFound } from '../errors/app-error.js';
 import { env } from '../../config/env.js';
 import type { AuthContext } from '../../middleware/auth.middleware.js';
 
 /** Hospitals where this user is an active member (any membership role). */
-export async function activeHospitalIds(userId: string): Promise<string[]> {
-  const rows = await prisma.hospitalMembership.findMany({
-    where: { userId, active: true },
-    select: { hospitalId: true },
-  });
-  return rows.map((r) => r.hospitalId);
-}
+export const activeHospitalIds = (userId: string): Promise<string[]> => repo.membershipHospitalIds(userId);
 
-export async function hospitalIdsWhere(userId: string, roles: ('ADMIN' | 'DOCTOR')[]) {
-  const rows = await prisma.hospitalMembership.findMany({
-    where: { userId, active: true, role: { in: roles } },
-    select: { hospitalId: true },
-  });
-  return rows.map((r) => r.hospitalId);
-}
+export const hospitalIdsWhere = (userId: string, roles: ('ADMIN' | 'DOCTOR')[]) => repo.membershipHospitalIds(userId, roles);
 
 /**
  * Where a doctor works now, and hospitals they have left. Every doctor belongs to at least one hospital: with none
  * active they can't see patients or take cases, and consultations from a hospital they left are off limits.
  */
 export async function doctorHospitals(doctorId: string) {
-  const rows = await prisma.hospitalMembership.findMany({ where: { userId: doctorId, role: 'DOCTOR' }, select: { hospitalId: true, active: true } });
+  const rows = await repo.doctorMemberships(doctorId);
   return { active: rows.filter((r) => r.active).map((r) => r.hospitalId), left: rows.filter((r) => !r.active).map((r) => r.hospitalId) };
 }
 
@@ -35,16 +23,7 @@ const notAtHospitalsLeft = (left: string[]) => (left.length ? { OR: [{ hospitalI
 
 async function hasActiveConsent(patientId: string, hospitalIds: string[], fullRecord: boolean) {
   if (!hospitalIds.length) return false;
-  const consent = await prisma.consent.findFirst({
-    where: {
-      patientId,
-      hospitalId: { in: hospitalIds },
-      revokedAt: null,
-      ...(fullRecord ? { scope: 'FULL_RECORD' as const } : {}),
-    },
-    select: { id: true },
-  });
-  return !!consent;
+  return repo.hasConsent(patientId, hospitalIds, fullRecord);
 }
 
 /**
@@ -85,23 +64,16 @@ export async function patientAccess(auth: AuthContext, patientId: string): Promi
   if (auth.userId === patientId) return { basis: 'SELF', until: null };
 
   if (auth.role === 'DOCTOR') {
-    const doctor = await prisma.doctorProfile.findUnique({ where: { userId: auth.userId }, select: { verificationStatus: true } });
-    if (doctor?.verificationStatus !== 'VERIFIED') return null;
+    if ((await repo.doctorVerification(auth.userId)) !== 'VERIFIED') return null;
 
     const { active: myHospitals, left } = await doctorHospitals(auth.userId);
     if (!myHospitals.length) return null;
 
-    const mine = await prisma.encounter.findMany({
-      where: { patientId, doctorId: auth.userId, AND: [inCareWindow(), notAtHospitalsLeft(left)] },
-      select: { status: true, closedAt: true },
-    });
+    const mine = await repo.encounterStates({ patientId, doctorId: auth.userId, AND: [inCareWindow(), notAtHospitalsLeft(left)] });
     if (mine.length) return { basis: 'TREATING_DOCTOR', until: accessEnds(mine) };
 
     {
-      const atMyHospital = await prisma.encounter.findMany({
-        where: { patientId, hospitalId: { in: myHospitals }, ...inCareWindow() },
-        select: { status: true, closedAt: true },
-      });
+      const atMyHospital = await repo.encounterStates({ patientId, hospitalId: { in: myHospitals }, ...inCareWindow() });
       if (atMyHospital.length) return { basis: 'CARE_TEAM', until: accessEnds(atMyHospital) };
     }
     if (await isEligibleForPendingHandoff(auth.userId, { patientId })) return { basis: 'PENDING_CASE', until: null };
@@ -126,20 +98,14 @@ const FULL_HISTORY: ReadonlySet<PatientAccessBasis> = new Set(['TREATING_DOCTOR'
 
 /** A verified, on-duty doctor may view encounters waiting in a queue they're eligible to serve. */
 async function isEligibleForPendingHandoff(doctorId: string, where: { patientId?: string; encounterId?: string }) {
-  const doctor = await prisma.doctorProfile.findUnique({ where: { userId: doctorId }, select: { verificationStatus: true } });
-  if (doctor?.verificationStatus !== 'VERIFIED') return false;
+  if ((await repo.doctorVerification(doctorId)) !== 'VERIFIED') return false;
   const hospitalIds = await hospitalIdsWhere(doctorId, ['DOCTOR']);
   if (!hospitalIds.length) return false; // a doctor with no hospital can't take cases
-  const handoff = await prisma.handoff.findFirst({
-    where: {
-      status: { in: ['PENDING', 'ESCALATED'] },
-      encounter: { ...(where.patientId ? { patientId: where.patientId } : {}), ...(where.encounterId ? { id: where.encounterId } : {}) },
-      // Hospital-targeted handoffs are visible to that hospital's doctors; untargeted ones to the whole pool.
-      OR: [{ targetHospitalId: null }, { targetHospitalId: { in: hospitalIds } }],
-    },
-    select: { id: true },
+  return repo.waitingHandoffExists({
+    encounter: { ...(where.patientId ? { patientId: where.patientId } : {}), ...(where.encounterId ? { id: where.encounterId } : {}) },
+    // Hospital-targeted handoffs are visible to that hospital's doctors; untargeted ones to the whole pool.
+    OR: [{ targetHospitalId: null }, { targetHospitalId: { in: hospitalIds } }],
   });
-  return !!handoff;
 }
 
 /**
@@ -177,7 +143,7 @@ export function isEncounterParticipant(auth: AuthContext, encounter: Pick<Encoun
 
 /** Load an encounter or 404 — 404 (not 403) when the caller may not see it, to avoid confirming it exists. */
 export async function loadAccessibleEncounter(auth: AuthContext, id: string) {
-  const encounter = await prisma.encounter.findUnique({ where: { id } });
+  const encounter = await repo.encounter(id);
   if (!encounter || !(await canAccessEncounter(auth, encounter))) throw notFound('Consultation');
   return encounter;
 }

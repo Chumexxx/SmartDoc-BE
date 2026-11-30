@@ -2,9 +2,9 @@ import type { Request, Response } from 'express';
 import { env } from '../../config/env.js';
 import { badRequest, unauthorized } from '../../core/errors/app-error.js';
 import type { CtxOf, PublicCtxOf, ResOf } from '../../core/http/define-route.js';
-import { prisma } from '../../core/database/prisma.js';
 import { audit } from '../audit/audit.service.js';
-import { meInclude, toMeDto } from '../users/user.dto.js';
+import { toMeDto } from '../users/user.dto.js';
+import { usersService } from '../users/users.service.js';
 import { REFRESH_TTL_DAYS, revokeAllForUser, revokeFamily, rotateRefreshToken, type IssuedSession } from './token.service.js';
 import { authService as svc } from './auth.service.js';
 import { mfaSettingsService as mfa } from './mfa-settings.service.js';
@@ -40,7 +40,7 @@ const isWebClient = (req: Request) => req.headers['x-client'] === 'web';
 const meta = (req: Request) => ({ userAgent: req.headers['user-agent'], ip: req.ip });
 
 async function sessionPayload(req: Request, res: Response, userId: string, session: IssuedSession) {
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, include: meInclude });
+  const user = await usersService.me(userId);
   if (isWebClient(req)) {
     res.cookie(REFRESH_COOKIE, session.refreshToken, { httpOnly: true, secure: env.isProd, sameSite: 'strict', path: COOKIE_PATH, maxAge: REFRESH_TTL_DAYS * 86400_000 });
   }

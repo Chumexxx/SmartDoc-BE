@@ -1,5 +1,5 @@
 import type { MessageType, SenderType } from '@prisma/client';
-import { prisma } from '../../core/database/prisma.js';
+import { encountersRepository as repo } from './encounters.repository.js';
 import { encryptNullable } from '../../core/security/crypto.js';
 import { emitToEncounter } from '../../realtime/socket.js';
 import { toMessageDto, type MessageDto } from './encounter.dto.js';
@@ -18,26 +18,19 @@ interface NewMessage {
 /** Store (encrypted), bump the encounter, and broadcast to everyone in the consultation room. */
 export async function postMessage(m: NewMessage): Promise<MessageDto> {
   if (m.idempotencyKey) {
-    const existing = await prisma.message.findUnique({
-      where: { encounterId_idempotencyKey: { encounterId: m.encounterId, idempotencyKey: m.idempotencyKey } },
-      include: { attachment: true },
-    });
+    const existing = await repo.findByIdempotencyKey(m.encounterId, m.idempotencyKey);
     if (existing) return toMessageDto(existing);
   }
-  const msg = await prisma.message.create({
-    data: {
-      encounterId: m.encounterId,
-      senderType: m.senderType,
-      senderId: m.senderId ?? null,
-      type: m.type ?? 'TEXT',
-      bodyEnc: encryptNullable(m.text),
-      transcriptEnc: encryptNullable(m.transcript),
-      attachmentId: m.attachmentId ?? null,
-      idempotencyKey: m.idempotencyKey ?? null,
-    },
-    include: { attachment: true },
+  const msg = await repo.createMessage({
+    encounterId: m.encounterId,
+    senderType: m.senderType,
+    senderId: m.senderId ?? null,
+    type: m.type ?? 'TEXT',
+    bodyEnc: encryptNullable(m.text),
+    transcriptEnc: encryptNullable(m.transcript),
+    attachmentId: m.attachmentId ?? null,
+    idempotencyKey: m.idempotencyKey ?? null,
   });
-  await prisma.encounter.update({ where: { id: m.encounterId }, data: { lastMessageAt: msg.createdAt } });
   const dto = toMessageDto(msg);
   emitToEncounter(m.encounterId, 'message:new', dto);
   return dto;
