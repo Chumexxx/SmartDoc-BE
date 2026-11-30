@@ -5,7 +5,7 @@ import { prisma } from '../../lib/prisma.js';
 import { defineRoute, idParam, okResponse } from '../../lib/route.js';
 import { badRequest, forbidden, notFound } from '../../lib/errors.js';
 import { decryptJson, encryptJson } from '../../lib/crypto.js';
-import { canAccessPatient, hospitalIdsWhere, isEncounterParticipant, loadAccessibleEncounter } from '../../auth/policies.js';
+import { activeHospitalIds, hospitalIdsWhere, isEncounterParticipant, loadAccessibleEncounter, patientAccessBasis } from '../../auth/policies.js';
 import { audit } from '../audit/audit.service.js';
 import { acceptHandoff } from '../handoffs/handoff.service.js';
 import { generateSummary } from '../ai/engine.js';
@@ -192,29 +192,7 @@ defineRoute(clinicalRouter, M, {
   },
 });
 
-// ─── Patient record ────────────────────────────────────────────────────────
-
-defineRoute(clinicalRouter, M, {
-  method: 'get',
-  path: '/patients/:id',
-  summary: 'A patient’s record (only for clinicians with a care relationship or consent)',
-  tags: ['Clinical'],
-  permissions: ['patients:read'],
-  params: idParam,
-  response: z.object({ patient: personDto, profile: patientProfileDto.nullable(), encounters: z.array(encounterSummaryDto) }),
-  handler: async ({ auth, params, req }) => {
-    if (!(await canAccessPatient(auth, params.id))) throw notFound('Patient');
-    const user = await prisma.user.findFirst({ where: { id: params.id, role: 'PATIENT' }, include: { patientProfile: { include: profileInclude } } });
-    if (!user) throw notFound('Patient');
-    const encounters = await prisma.encounter.findMany({ where: { patientId: params.id }, include: encounterPeopleInclude, orderBy: { createdAt: 'desc' }, take: 50 });
-    await audit(req, { action: 'patient.record.read', resourceType: 'patient', resourceId: params.id, patientId: params.id });
-    return {
-      patient: toPersonDto(user),
-      profile: user.patientProfile ? toPatientProfileDto(user.patientProfile) : null,
-      encounters: encounters.map(toEncounterSummary),
-    };
-  },
-});
+// ─── Patient records: see the end of this file (after prescriptions, which they include) ───
 
 // ─── Prescriptions ─────────────────────────────────────────────────────────
 
@@ -415,5 +393,143 @@ defineRoute(clinicalRouter, M, {
     }
     for (const id of [call.encounter.patientId, call.encounter.doctorId].filter((x): x is string => !!x)) emitToUser(id, 'call:ended', { callId: call.id });
     return { ok: true as const };
+  },
+});
+
+// ─── Patient records ───────────────────────────────────────────────────────
+//
+// A clinician may pull a patient's record only when there is a lawful basis, checked on every request:
+//   TREATING_DOCTOR  — the (licence-verified) doctor is or was assigned to one of the patient's consultations
+//   PENDING_CASE     — the doctor is eligible to take the patient's waiting case and is deciding
+//   HOSPITAL_CONSENT — the patient gave the clinician's hospital FULL_RECORD consent (and hasn't withdrawn it)
+// The basis is returned to the UI and written to the audit log; the patient sees every access.
+
+const BASIS_LABEL = {
+  SELF: 'Your own record',
+  TREATING_DOCTOR: 'You are or were this patient’s doctor',
+  PENDING_CASE: 'This patient is waiting for a doctor and you can take the case',
+  HOSPITAL_CONSENT: 'The patient shared their full record with your hospital',
+} as const;
+const basisEnum = z.enum(['SELF', 'TREATING_DOCTOR', 'PENDING_CASE', 'HOSPITAL_CONSENT']);
+
+defineRoute(clinicalRouter, M, {
+  method: 'get',
+  path: '/patients',
+  summary: 'My patients: everyone you have treated, plus patients who shared their full record with your hospital',
+  tags: ['Clinical'],
+  permissions: ['patients:read'],
+  query: z.object({ q: z.string().trim().max(100).optional() }),
+  response: z.array(
+    z.object({
+      id: z.string(),
+      firstName: z.string(),
+      lastName: z.string(),
+      ageYears: z.number().nullable(),
+      sex: z.string().nullable(),
+      basis: basisEnum,
+      lastSeenAt: z.string().nullable(),
+      lastTriageLevel: triageLevelEnum.nullable(),
+      consultations: z.number(),
+    }),
+  ),
+  handler: async ({ auth, query, req }) => {
+    if (auth.role === 'DOCTOR') {
+      const doctor = await prisma.doctorProfile.findUnique({ where: { userId: auth.userId } });
+      if (doctor?.verificationStatus !== 'VERIFIED') return [];
+    }
+    const hospitals = await activeHospitalIds(auth.userId);
+    const nameFilter = query.q
+      ? { OR: [{ firstName: { contains: query.q, mode: 'insensitive' as const } }, { lastName: { contains: query.q, mode: 'insensitive' as const } }] }
+      : {};
+    const patients = await prisma.user.findMany({
+      where: {
+        role: 'PATIENT',
+        status: { not: 'DEACTIVATED' },
+        ...nameFilter,
+        OR: [
+          ...(auth.role === 'DOCTOR' ? [{ patientEncounters: { some: { doctorId: auth.userId } } }] : []),
+          ...(hospitals.length ? [{ consentsGiven: { some: { hospitalId: { in: hospitals }, scope: 'FULL_RECORD' as const, revokedAt: null } } }] : []),
+        ],
+      },
+      include: {
+        patientProfile: { select: { dateOfBirth: true, sex: true } },
+        patientEncounters: { orderBy: { createdAt: 'desc' }, select: { doctorId: true, createdAt: true, triageLevel: true } },
+      },
+      take: 200,
+    });
+    await audit(req, { action: 'patients.list', resourceType: 'patient', metadata: { count: patients.length, q: query.q ?? null } });
+    return patients
+      .map((p) => {
+        const mine = p.patientEncounters.filter((e) => e.doctorId === auth.userId);
+        const last = (mine[0] ?? p.patientEncounters[0]) || null;
+        const dob = p.patientProfile?.dateOfBirth;
+        return {
+          id: p.id,
+          firstName: p.firstName,
+          lastName: p.lastName,
+          ageYears: dob ? Math.floor((Date.now() - dob.getTime()) / (365.25 * 86400_000)) : null,
+          sex: p.patientProfile?.sex ?? null,
+          basis: mine.length ? ('TREATING_DOCTOR' as const) : ('HOSPITAL_CONSENT' as const),
+          lastSeenAt: last?.createdAt.toISOString() ?? null,
+          lastTriageLevel: last?.triageLevel ?? null,
+          consultations: p.patientEncounters.length,
+        };
+      })
+      .sort((a, b) => (b.lastSeenAt ?? '').localeCompare(a.lastSeenAt ?? ''));
+  },
+});
+
+defineRoute(clinicalRouter, M, {
+  method: 'get',
+  path: '/patients/:id',
+  summary: "Pull a patient's full record: profile, history, consultations with handover notes and triage, prescriptions and appointments",
+  tags: ['Clinical'],
+  permissions: ['patients:read'],
+  params: idParam,
+  response: z.object({
+    patient: personDto,
+    basis: basisEnum,
+    basisLabel: z.string(),
+    profile: patientProfileDto.nullable(),
+    encounters: z.array(
+      encounterSummaryDto.extend({
+        summary: clinicalSummary.nullable(),
+        summaryApproved: z.boolean(),
+        triage: z.array(triageDto),
+      }),
+    ),
+    prescriptions: z.array(prescriptionDto),
+    appointments: z.array(z.object({ id: z.string(), startsAt: z.string(), status: z.string(), doctorName: z.string(), reason: z.string().nullable() })),
+  }),
+  handler: async ({ auth, params, req }) => {
+    const basis = await patientAccessBasis(auth, params.id);
+    if (!basis) throw notFound('Patient');
+    const user = await prisma.user.findFirst({ where: { id: params.id, role: 'PATIENT' }, include: { patientProfile: { include: profileInclude } } });
+    if (!user) throw notFound('Patient');
+    const [encounters, prescriptions, appointments] = await Promise.all([
+      prisma.encounter.findMany({
+        where: { patientId: params.id },
+        include: { ...encounterPeopleInclude, summaries: { orderBy: { createdAt: 'desc' }, take: 1 }, triages: { orderBy: { createdAt: 'asc' } } },
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+      }),
+      prisma.prescription.findMany({ where: { patientId: params.id }, include: rxInclude, orderBy: { issuedAt: 'desc' }, take: 50 }),
+      prisma.appointment.findMany({ where: { patientId: params.id }, include: { doctor: { select: { firstName: true, lastName: true } } }, orderBy: { startsAt: 'desc' }, take: 20 }),
+    ]);
+    await audit(req, { action: 'patient.record.read', resourceType: 'patient', resourceId: params.id, patientId: params.id, metadata: { basis } });
+    return {
+      patient: toPersonDto(user),
+      basis,
+      basisLabel: BASIS_LABEL[basis],
+      profile: user.patientProfile ? toPatientProfileDto(user.patientProfile) : null,
+      encounters: encounters.map((e) => ({
+        ...toEncounterSummary(e),
+        summary: e.summaries[0] ? decryptJson<ClinicalSummaryContent>(e.summaries[0].contentEnc) : null,
+        summaryApproved: !!e.summaries[0]?.approvedAt,
+        triage: e.triages.map(toTriageDto),
+      })),
+      prescriptions: prescriptions.map(toRxDto),
+      appointments: appointments.map((a) => ({ id: a.id, startsAt: a.startsAt.toISOString(), status: a.status, doctorName: `Dr ${a.doctor.firstName} ${a.doctor.lastName}`, reason: a.reason })),
+    };
   },
 });
