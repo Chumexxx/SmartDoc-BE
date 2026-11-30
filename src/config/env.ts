@@ -47,6 +47,8 @@ const schema = z.object({
 
   PAYSTACK_SECRET_KEY: z.string().default(''),
   DEFAULT_CONSULTATION_FEE_KOBO: z.coerce.number().int().positive().default(500000),
+  // How long after a consultation closes its doctor (and that hospital's doctors) keep access to the patient's record
+  CARE_ACCESS_DAYS: z.coerce.number().int().min(0).max(365).default(30),
 
   SMTP_HOST: z.string().default(''),
   SMTP_PORT: z.coerce.number().int().default(587),

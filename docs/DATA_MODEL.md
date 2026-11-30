@@ -66,9 +66,10 @@ Access is checked on every request, and the reason (the basis) is written to the
 | Basis | Who | What they can open |
 |---|---|---|
 | `SELF` | The patient | Everything about themselves |
-| `TREATING_DOCTOR` | A verified doctor assigned to any of the patient's consultations | Full record |
+| `TREATING_DOCTOR` | A verified doctor assigned to one of the patient's consultations, while it is open and for `CARE_ACCESS_DAYS` (default 30) after it closes | The **entire** history from every hospital and doctor, including other consultations (read-only) |
+| `CARE_TEAM` | Verified doctors who are active members of a hospital where the patient has an open or recently closed consultation | Same as the treating doctor, so colleagues can cover and advise. Ends when the window ends or the doctor leaves the hospital |
 | `PENDING_CASE` | A verified doctor eligible to take the patient's waiting case | Full record, so they can decide whether to accept |
-| `HOSPITAL_CONSENT` | Doctors and staff of a hospital holding the patient's `FULL_RECORD` consent | Full record |
+| `HOSPITAL_CONSENT` | Doctors and staff of a hospital holding the patient's `FULL_RECORD` consent | Full record, with no time limit, until the patient withdraws consent |
 
 Platform admins and the super admin have **no clinical access**. They manage accounts and verification only.
 

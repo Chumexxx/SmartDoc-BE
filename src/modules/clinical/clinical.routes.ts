@@ -2,10 +2,11 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../../lib/prisma.js';
+import { env } from '../../config/env.js';
 import { defineRoute, idParam, okResponse } from '../../lib/route.js';
 import { badRequest, forbidden, notFound } from '../../lib/errors.js';
 import { decryptJson, encryptJson } from '../../lib/crypto.js';
-import { activeHospitalIds, hospitalIdsWhere, isEncounterParticipant, loadAccessibleEncounter, patientAccessBasis } from '../../auth/policies.js';
+import { activeHospitalIds, hospitalIdsWhere, isEncounterParticipant, loadAccessibleEncounter, patientAccess } from '../../auth/policies.js';
 import { audit } from '../audit/audit.service.js';
 import { acceptHandoff } from '../handoffs/handoff.service.js';
 import { generateSummary } from '../ai/engine.js';
@@ -406,11 +407,12 @@ defineRoute(clinicalRouter, M, {
 
 const BASIS_LABEL = {
   SELF: 'Your own record',
-  TREATING_DOCTOR: 'You are or were this patient’s doctor',
+  TREATING_DOCTOR: 'You are this patient’s doctor',
+  CARE_TEAM: 'The patient is under your hospital’s care',
   PENDING_CASE: 'This patient is waiting for a doctor and you can take the case',
   HOSPITAL_CONSENT: 'The patient shared their full record with your hospital',
 } as const;
-const basisEnum = z.enum(['SELF', 'TREATING_DOCTOR', 'PENDING_CASE', 'HOSPITAL_CONSENT']);
+const basisEnum = z.enum(['SELF', 'TREATING_DOCTOR', 'CARE_TEAM', 'PENDING_CASE', 'HOSPITAL_CONSENT']);
 
 defineRoute(clinicalRouter, M, {
   method: 'get',
@@ -438,6 +440,9 @@ defineRoute(clinicalRouter, M, {
       if (doctor?.verificationStatus !== 'VERIFIED') return [];
     }
     const hospitals = await activeHospitalIds(auth.userId);
+    const doctorHospitals = auth.role === 'DOCTOR' ? await hospitalIdsWhere(auth.userId, ['DOCTOR']) : [];
+    const windowStart = new Date(Date.now() - env.CARE_ACCESS_DAYS * 86400_000);
+    const live = { OR: [{ status: { not: 'CLOSED' as const } }, { closedAt: { gte: windowStart } }] };
     const nameFilter = query.q
       ? { OR: [{ firstName: { contains: query.q, mode: 'insensitive' as const } }, { lastName: { contains: query.q, mode: 'insensitive' as const } }] }
       : {};
@@ -447,20 +452,28 @@ defineRoute(clinicalRouter, M, {
         status: { not: 'DEACTIVATED' },
         ...nameFilter,
         OR: [
-          ...(auth.role === 'DOCTOR' ? [{ patientEncounters: { some: { doctorId: auth.userId } } }] : []),
+          ...(auth.role === 'DOCTOR' ? [{ patientEncounters: { some: { doctorId: auth.userId, ...live } } }] : []),
+          ...(doctorHospitals.length ? [{ patientEncounters: { some: { hospitalId: { in: doctorHospitals }, ...live } } }] : []),
           ...(hospitals.length ? [{ consentsGiven: { some: { hospitalId: { in: hospitals }, scope: 'FULL_RECORD' as const, revokedAt: null } } }] : []),
         ],
       },
       include: {
         patientProfile: { select: { dateOfBirth: true, sex: true } },
-        patientEncounters: { orderBy: { createdAt: 'desc' }, select: { doctorId: true, createdAt: true, triageLevel: true } },
+        patientEncounters: { orderBy: { createdAt: 'desc' }, select: { doctorId: true, hospitalId: true, status: true, closedAt: true, createdAt: true, triageLevel: true } },
+        consentsGiven: { where: { hospitalId: { in: hospitals }, scope: 'FULL_RECORD', revokedAt: null }, select: { id: true } },
       },
       take: 200,
     });
     await audit(req, { action: 'patients.list', resourceType: 'patient', metadata: { count: patients.length, q: query.q ?? null } });
     return patients
       .map((p) => {
+        const isLive = (e: { status: string; closedAt: Date | null }) => e.status !== 'CLOSED' || (!!e.closedAt && e.closedAt >= windowStart);
         const mine = p.patientEncounters.filter((e) => e.doctorId === auth.userId);
+        const basis = mine.some(isLive)
+          ? ('TREATING_DOCTOR' as const)
+          : p.patientEncounters.some((e) => isLive(e) && !!e.hospitalId && doctorHospitals.includes(e.hospitalId))
+            ? ('CARE_TEAM' as const)
+            : ('HOSPITAL_CONSENT' as const);
         const last = (mine[0] ?? p.patientEncounters[0]) || null;
         const dob = p.patientProfile?.dateOfBirth;
         return {
@@ -469,7 +482,7 @@ defineRoute(clinicalRouter, M, {
           lastName: p.lastName,
           ageYears: dob ? Math.floor((Date.now() - dob.getTime()) / (365.25 * 86400_000)) : null,
           sex: p.patientProfile?.sex ?? null,
-          basis: mine.length ? ('TREATING_DOCTOR' as const) : ('HOSPITAL_CONSENT' as const),
+          basis,
           lastSeenAt: last?.createdAt.toISOString() ?? null,
           lastTriageLevel: last?.triageLevel ?? null,
           consultations: p.patientEncounters.length,
@@ -490,6 +503,8 @@ defineRoute(clinicalRouter, M, {
     patient: personDto,
     basis: basisEnum,
     basisLabel: z.string(),
+    /** When this access ends on its own (care window); null = ongoing consultation or patient consent */
+    accessUntil: z.string().nullable(),
     profile: patientProfileDto.nullable(),
     encounters: z.array(
       encounterSummaryDto.extend({
@@ -502,8 +517,9 @@ defineRoute(clinicalRouter, M, {
     appointments: z.array(z.object({ id: z.string(), startsAt: z.string(), status: z.string(), doctorName: z.string(), reason: z.string().nullable() })),
   }),
   handler: async ({ auth, params, req }) => {
-    const basis = await patientAccessBasis(auth, params.id);
-    if (!basis) throw notFound('Patient');
+    const access = await patientAccess(auth, params.id);
+    if (!access) throw notFound('Patient');
+    const { basis } = access;
     const user = await prisma.user.findFirst({ where: { id: params.id, role: 'PATIENT' }, include: { patientProfile: { include: profileInclude } } });
     if (!user) throw notFound('Patient');
     const [encounters, prescriptions, appointments] = await Promise.all([
@@ -516,11 +532,12 @@ defineRoute(clinicalRouter, M, {
       prisma.prescription.findMany({ where: { patientId: params.id }, include: rxInclude, orderBy: { issuedAt: 'desc' }, take: 50 }),
       prisma.appointment.findMany({ where: { patientId: params.id }, include: { doctor: { select: { firstName: true, lastName: true } } }, orderBy: { startsAt: 'desc' }, take: 20 }),
     ]);
-    await audit(req, { action: 'patient.record.read', resourceType: 'patient', resourceId: params.id, patientId: params.id, metadata: { basis } });
+    await audit(req, { action: 'patient.record.read', resourceType: 'patient', resourceId: params.id, patientId: params.id, metadata: { basis, accessUntil: access.until?.toISOString() ?? null } });
     return {
       patient: toPersonDto(user),
       basis,
       basisLabel: BASIS_LABEL[basis],
+      accessUntil: access.until?.toISOString() ?? null,
       profile: user.patientProfile ? toPatientProfileDto(user.patientProfile) : null,
       encounters: encounters.map((e) => ({
         ...toEncounterSummary(e),

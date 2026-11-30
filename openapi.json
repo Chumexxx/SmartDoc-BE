@@ -9582,6 +9582,7 @@
                         "enum": [
                           "SELF",
                           "TREATING_DOCTOR",
+                          "CARE_TEAM",
                           "PENDING_CASE",
                           "HOSPITAL_CONSENT"
                         ]
@@ -9702,12 +9703,19 @@
                       "enum": [
                         "SELF",
                         "TREATING_DOCTOR",
+                        "CARE_TEAM",
                         "PENDING_CASE",
                         "HOSPITAL_CONSENT"
                       ]
                     },
                     "basisLabel": {
                       "type": "string"
+                    },
+                    "accessUntil": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "profile": {
                       "type": [
@@ -10372,6 +10380,7 @@
                     "patient",
                     "basis",
                     "basisLabel",
+                    "accessUntil",
                     "profile",
                     "encounters",
                     "prescriptions",
