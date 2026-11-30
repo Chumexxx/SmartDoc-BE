@@ -1,4 +1,21 @@
 node_modules
+dist
+coverage
 
+# Secrets — never commit
 .env
+.env.*
+!.env.example
 firebaseAdminSDK.json
+
+# Private uploaded files (patient data) — never commit
+storage/
+
+*.log
+
+# Local DB bootstrap script (contains a dev password)
+.dev-db-setup.sql
+storage-test/
+
+# Demo logins written by npm run db:seed
+.seed-credentials.json
