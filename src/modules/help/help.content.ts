@@ -1,5 +1,6 @@
 import type { HelpAudience, SupportCategory } from '@prisma/client';
-import { prisma } from '../../core/database/prisma.js';
+import { helpRepository } from './help.repository.js';
+import { supportRepository } from '../support/support.repository.js';
 
 /**
  * Starter help-centre content and saved replies. `seedHelpContent` only creates what's missing (matched by slug /
@@ -316,14 +317,14 @@ export const CANNED_REPLIES: { title: string; category: SupportCategory | null; 
 export async function seedHelpContent(createdById: string) {
   let articles = 0;
   for (const [i, a] of HELP_ARTICLES.entries()) {
-    if (await prisma.helpArticle.findUnique({ where: { slug: a.slug }, select: { id: true } })) continue;
-    await prisma.helpArticle.create({ data: { ...a, featured: a.featured ?? false, sortOrder: i, status: 'PUBLISHED', publishedAt: new Date(), updatedById: createdById } });
+    if (await helpRepository.bySlug(a.slug)) continue;
+    await helpRepository.create({ ...a, featured: a.featured ?? false, sortOrder: i, status: 'PUBLISHED', publishedAt: new Date(), updatedById: createdById });
     articles++;
   }
   let replies = 0;
   for (const c of CANNED_REPLIES) {
-    if (await prisma.supportCannedReply.findFirst({ where: { title: c.title, deletedAt: null }, select: { id: true } })) continue;
-    await prisma.supportCannedReply.create({ data: { ...c, createdById } });
+    if ((await supportRepository.cannedReplies({ q: c.title })).some((r) => r.title === c.title)) continue;
+    await supportRepository.createCanned({ ...c, createdById });
     replies++;
   }
   return { articles, replies };

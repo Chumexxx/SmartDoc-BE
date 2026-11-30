@@ -207,32 +207,43 @@ Sections are cached for 60 seconds. They return aggregates only; no patient can 
 
 ## Project layout
 
+Each feature module is split into the same layers, and dependencies only point down:
+
+```
+routes  →  controller  →  service  →  repository  →  Prisma
+             (dto contracts and model types are shared by all layers)
+```
+
 ```
 prisma/
-  schema.prisma          data model
-  migrations/            SQL migrations (incl. audit trigger and hash chain)
+  schema.prisma            data model
+  migrations/              SQL migrations (audit trigger, hash chain, full-text search, ...)
 src/
-  app.ts, server.ts      Express app and HTTP/Socket.IO server
-  config/env.ts          typed, validated environment
-  auth/                  tokens, MFA, permissions, record-level policies, middleware
-  lib/                   defineRoute (routing + OpenAPI), errors, crypto, prisma, logging
-  modules/
-    auth, users, patients, hospitals, doctors
-    encounters           consultations, messages, attachments
-    files                private encrypted storage and signed download links
-    ai                   Claude adapter, prompts, speech-to-text adapter
-    triage               red-flag rules, SATS levels and SLAs
-    handoffs             routing and escalation jobs
-    clinical             doctor queue, case sheet, prescriptions, calls, patient records
-    appointments, payments, notifications
-    audit                append-only, hash-chained audit log and queries
-    admin                verification, accounts, notes, sign-out
-    analytics            period engine, metrics, SLA thresholds, sections
-  realtime/              Socket.IO (typing, read receipts, call ringing)
-  scripts/               seed, super admin, OpenAPI writer
-tests/                   Vitest + supertest suites
-docs/DATA_MODEL.md       entities, relationships and who can see what
+  app.ts, server.ts        Express app and HTTP / Socket.IO server
+  config/env.ts            typed, validated environment
+  core/
+    database/              Prisma client
+    errors/                AppError and the single error-handler middleware
+    http/                  defineRoute (auth, MFA, permissions, validation, OpenAPI), rate limits, CSV
+    logging/ security/     pino logger; encryption, hashing, tokens
+    access/                permissions per role; record-level policies and their repository
+  middleware/              authentication
+  integrations/            email, SMS, LiveKit, Paystack, Expo push
+  jobs/ realtime/          scheduled jobs; Socket.IO
+  modules/<feature>/
+    <feature>.routes.ts      route table only
+    <feature>.controller.ts  HTTP: request → service → audit → response
+    <feature>.service.ts     business rules
+    <feature>.repository.ts  all database access
+    <feature>.dto.ts         request/response schemas ("contracts") and mappers
+    <feature>.model.ts       domain types and constants
+  scripts/                 seed, super admin, OpenAPI writer
+tests/                     Vitest + supertest suites
+docs/ARCHITECTURE.md       the layers, shared code, every module, conventions
+docs/DATA_MODEL.md         entities, relationships and who can see what
 ```
+
+Modules: `auth`, `users`, `patients`, `notifications`, `encounters`, `ai`, `triage`, `handoffs`, `clinical`, `hospitals`, `doctors`, `appointments`, `payments`, `files`, `audit`, `admin`, `analytics`, `support`, `help`. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for what each one covers.
 
 ## API documentation and typed clients
 
