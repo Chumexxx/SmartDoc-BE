@@ -55,7 +55,7 @@ export async function patientAccessBasis(auth: AuthContext, patientId: string): 
     if (await isEligibleForPendingHandoff(auth.userId, { patientId })) return 'PENDING_CASE';
   }
 
-  if (auth.role === 'DOCTOR' || auth.role === 'HOSPITAL_ADMIN' || auth.role === 'HOSPITAL_STAFF') {
+  if (auth.role === 'DOCTOR' || auth.role === 'HOSPITAL') {
     if (await hasActiveConsent(patientId, await activeHospitalIds(auth.userId), true)) return 'HOSPITAL_CONSENT';
   }
   return null;
@@ -94,7 +94,7 @@ export async function canAccessEncounter(auth: AuthContext, encounter: Pick<Enco
   if (auth.role === 'DOCTOR' && !encounter.doctorId && (await isEligibleForPendingHandoff(auth.userId, { encounterId: encounter.id }))) {
     return true;
   }
-  if ((auth.role === 'HOSPITAL_ADMIN' || auth.role === 'HOSPITAL_STAFF' || auth.role === 'DOCTOR') && encounter.hospitalId) {
+  if ((auth.role === 'HOSPITAL' || auth.role === 'DOCTOR') && encounter.hospitalId) {
     const hospitals = await activeHospitalIds(auth.userId);
     if (hospitals.includes(encounter.hospitalId)) {
       return hasActiveConsent(encounter.patientId, [encounter.hospitalId], false);

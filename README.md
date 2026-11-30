@@ -52,7 +52,7 @@ The app still runs if these keys are missing:
 
 - **Access control:** each role maps to a set of permissions in `src/auth/permissions.ts`. Every route declares the permissions it needs through `defineRoute`, and authentication is required unless a route is explicitly marked `public`.
 - **Record-level checks** in `src/auth/policies.ts`. A doctor sees a patient only through an encounter (assigned, or offered in their queue). A hospital sees a patient only with that patient's consent. Platform admins get no clinical access.
-- **Admin routes** (`/admin/*`) need the `PLATFORM_ADMIN` or `SUPER_ADMIN` role plus MFA, and optionally an IP allowlist. The one super admin is seeded with the CLI; only the super admin can promote or demote admins.
+- **Admin routes** (`/admin/*`) need the `ADMIN` or `SUPER_ADMIN` role plus MFA, and optionally an IP allowlist. The one super admin is seeded with the CLI; only the super admin can promote or demote admins.
 - **MFA (TOTP)** is mandatory for doctors, hospital staff and admins. Without it, a session can only reach MFA setup.
 - **Passwords and sessions:**
   - argon2id password hashes.

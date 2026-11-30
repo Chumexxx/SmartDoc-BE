@@ -16,7 +16,7 @@ async function canAccessAttachment(auth: AuthContext, attachmentId: string) {
   if (!a) return null;
   if (a.encounter && (await canAccessEncounter(auth, a.encounter))) return a;
   if (a.hospitalId) {
-    if (auth.role === 'PLATFORM_ADMIN' || auth.role === 'SUPER_ADMIN') return a; // admins review hospital accreditation documents
+    if (auth.role === 'ADMIN' || auth.role === 'SUPER_ADMIN') return a; // admins review hospital accreditation documents
     if ((await activeHospitalIds(auth.userId)).includes(a.hospitalId)) return a;
   }
   if (!a.encounter && !a.hospitalId && a.ownerId === auth.userId) return a;

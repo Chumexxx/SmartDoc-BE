@@ -12,7 +12,7 @@ import { sendEmail } from '../../integrations/email.js';
 import { roleEnum } from '../users/user.dto.js';
 
 /**
- * Platform administration. Every route here requires the PLATFORM_ADMIN or SUPER_ADMIN role, a session that passed
+ * Platform administration. Every route here requires the ADMIN or SUPER_ADMIN role, a session that passed
  * MFA, and (if configured) a request from ADMIN_IP_ALLOWLIST. Admins manage accounts and
  * verification; they cannot read clinical content.
  */
@@ -29,7 +29,7 @@ const base = { tags: ['Admin'], admin: true as const };
 function assertCanManage(actor: AuthContext, target: Pick<User, 'id' | 'role'>) {
   if (target.id === actor.userId) throw badRequest('You cannot do this to your own account');
   if (target.role === 'SUPER_ADMIN') throw forbidden('The super admin account cannot be changed from the admin console');
-  if (target.role === 'PLATFORM_ADMIN' && actor.role !== 'SUPER_ADMIN') throw forbidden('Only the super admin can manage administrators');
+  if (target.role === 'ADMIN' && actor.role !== 'SUPER_ADMIN') throw forbidden('Only the super admin can manage administrators');
 }
 
 defineRoute(adminRouter, M, {
@@ -205,10 +205,10 @@ defineRoute(adminRouter, M, {
   handler: async ({ auth, params, body, req }) => {
     const user = await prisma.user.findUnique({ where: { id: params.id } });
     if (!user || user.status !== 'ACTIVE' || !user.emailVerifiedAt) throw notFound('Active, verified user');
-    if (user.role === 'PLATFORM_ADMIN' || user.role === 'SUPER_ADMIN') throw badRequest('This user is already an administrator');
+    if (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') throw badRequest('This user is already an administrator');
     assertCanManage(auth, user);
     await prisma.$transaction([
-      prisma.user.update({ where: { id: user.id }, data: { role: 'PLATFORM_ADMIN', roleBeforeAdmin: user.role } }),
+      prisma.user.update({ where: { id: user.id }, data: { role: 'ADMIN', roleBeforeAdmin: user.role } }),
       prisma.doctorProfile.updateMany({ where: { userId: user.id }, data: { onDuty: false } }),
     ]);
     // Existing sessions carry the old role; force a fresh sign-in (and MFA enrolment) as an admin.
@@ -234,7 +234,7 @@ defineRoute(adminRouter, M, {
   response: okResponse,
   handler: async ({ auth, params, body, req }) => {
     const user = await prisma.user.findUnique({ where: { id: params.id } });
-    if (!user || user.role !== 'PLATFORM_ADMIN') throw notFound('Administrator');
+    if (!user || user.role !== 'ADMIN') throw notFound('Administrator');
     assertCanManage(auth, user);
     const restored = user.roleBeforeAdmin ?? 'PATIENT';
     await prisma.user.update({ where: { id: user.id }, data: { role: restored, roleBeforeAdmin: null } });

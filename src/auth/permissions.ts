@@ -106,16 +106,11 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     'calls:join',
     'appointments:manage',
   ]),
-  HOSPITAL_STAFF: new Set<Permission>([
-    ...SELF,
-    'encounters:read',
-    'patients:read',
-    'hospital:read',
-    'hospital:dashboard',
-    'hospital:patients:read',
-    'appointments:manage',
-  ]),
-  HOSPITAL_ADMIN: new Set<Permission>([
+  // Anyone who works for a hospital and isn't a doctor. WHAT they can do inside a given hospital is set by
+  // their membership there: managers (membership ADMIN) can change settings, invite people, verify doctors and
+  // read the hospital's audit trail; staff (membership STAFF) can monitor cases and consenting patients.
+  // Each hospital route checks the membership role (assertHospitalRole), so one platform role is enough.
+  HOSPITAL: new Set<Permission>([
     ...SELF,
     'encounters:read',
     'patients:read',
@@ -128,8 +123,8 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     'hospital:audit:read',
     'appointments:manage',
   ]),
-  // Platform admins run the platform; they do NOT get clinical read access to patient records by default.
-  PLATFORM_ADMIN: new Set<Permission>([
+  // Admins run the platform; they do NOT get clinical read access to patient records by default.
+  ADMIN: new Set<Permission>([
     ...SELF,
     'admin:users:read',
     'admin:users:manage',
@@ -153,6 +148,6 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
 export const hasPermission = (role: Role, p: Permission) => ROLE_PERMISSIONS[role].has(p);
 
 /** Roles that handle other people's health data or run the platform must use MFA. */
-export const MFA_REQUIRED_ROLES: ReadonlySet<Role> = new Set<Role>(['DOCTOR', 'HOSPITAL_ADMIN', 'HOSPITAL_STAFF', 'PLATFORM_ADMIN', 'SUPER_ADMIN']);
+export const MFA_REQUIRED_ROLES: ReadonlySet<Role> = new Set<Role>(['DOCTOR', 'HOSPITAL', 'ADMIN', 'SUPER_ADMIN']);
 
-export const ADMIN_ROLES: ReadonlySet<Role> = new Set<Role>(['PLATFORM_ADMIN', 'SUPER_ADMIN']);
+export const ADMIN_ROLES: ReadonlySet<Role> = new Set<Role>(['ADMIN', 'SUPER_ADMIN']);
