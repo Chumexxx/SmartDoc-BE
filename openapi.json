@@ -6938,6 +6938,7 @@
                           "TEXT",
                           "VOICE_NOTE",
                           "IMAGE",
+                          "VIDEO",
                           "FILE"
                         ]
                       },
@@ -7111,6 +7112,7 @@
                             "TEXT",
                             "VOICE_NOTE",
                             "IMAGE",
+                            "VIDEO",
                             "FILE"
                           ]
                         },
@@ -7218,6 +7220,7 @@
                             "TEXT",
                             "VOICE_NOTE",
                             "IMAGE",
+                            "VIDEO",
                             "FILE"
                           ]
                         },
@@ -7333,7 +7336,7 @@
     },
     "/api/v1/encounters/{id}/attachments": {
       "post": {
-        "summary": "Send a voice note or photo (multipart: file, kind=voice|image, durationSec, idempotencyKey)",
+        "summary": "Send a voice note, photo or video (multipart: file, kind=voice|image|video, durationSec, idempotencyKey). Limits: voice/photo 15 MB, video 50 MB.",
         "tags": [
           "Encounters"
         ],
@@ -7363,7 +7366,8 @@
                     "type": "string",
                     "enum": [
                       "voice",
-                      "image"
+                      "image",
+                      "video"
                     ]
                   },
                   "durationSec": {
@@ -7425,6 +7429,7 @@
                             "TEXT",
                             "VOICE_NOTE",
                             "IMAGE",
+                            "VIDEO",
                             "FILE"
                           ]
                         },
@@ -7532,6 +7537,7 @@
                             "TEXT",
                             "VOICE_NOTE",
                             "IMAGE",
+                            "VIDEO",
                             "FILE"
                           ]
                         },

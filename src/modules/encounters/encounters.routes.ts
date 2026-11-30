@@ -12,7 +12,9 @@ import { emitToEncounter } from '../../realtime/socket.js';
 import { runIntake } from '../ai/engine.js';
 import { getStt } from '../ai/stt.js';
 import { requestDoctor } from '../handoffs/handoff.service.js';
-import { AUDIO_TYPES, IMAGE_TYPES, memoryUpload, putObject, sniffType } from '../files/storage.js';
+import { AUDIO_TYPES, IMAGE_TYPES, VIDEO_TYPES, memoryUpload, putObject, sniffType } from '../files/storage.js';
+
+const MAX_MB = { voice: 15, image: 15, video: 50 } as const;
 import { languageEnum } from '../users/user.dto.js';
 import { postMessage, systemMessage } from './messages.js';
 import {
@@ -204,14 +206,14 @@ defineRoute(encountersRouter, M, {
 defineRoute(encountersRouter, M, {
   method: 'post',
   path: '/:id/attachments',
-  summary: 'Send a voice note or photo (multipart: file, kind=voice|image, durationSec, idempotencyKey)',
+  summary: 'Send a voice note, photo or video (multipart: file, kind=voice|image|video, durationSec, idempotencyKey). Limits: voice/photo 15 MB, video 50 MB.',
   tags: ['Encounters'],
   permissions: ['encounters:message'],
-  middleware: [aiLimiter, memoryUpload(15).single('file')],
+  middleware: [aiLimiter, memoryUpload(MAX_MB.video).single('file')],
   params: idParam,
   multipart: true,
   body: z.object({
-    kind: z.enum(['voice', 'image']),
+    kind: z.enum(['voice', 'image', 'video']),
     durationSec: z.coerce.number().int().min(0).max(600).optional(),
     idempotencyKey: z.string().min(8).max(100).optional(),
   }),
@@ -226,7 +228,8 @@ defineRoute(encountersRouter, M, {
       if (dup) return { message: toMessageDto(dup), aiMessage: null, emergency: false, triageLevel: e.triageLevel };
     }
 
-    const mimeType = await sniffType(req.file, body.kind === 'voice' ? AUDIO_TYPES : IMAGE_TYPES);
+    if (req.file.size > MAX_MB[body.kind] * 1024 * 1024) throw badRequest(`This ${body.kind === 'image' ? 'photo' : body.kind === 'voice' ? 'voice note' : 'video'} is too large (max ${MAX_MB[body.kind]} MB)`);
+    const mimeType = await sniffType(req.file, body.kind === 'voice' ? AUDIO_TYPES : body.kind === 'video' ? VIDEO_TYPES : IMAGE_TYPES);
     const storageKey = await putObject(req.file.buffer);
     const attachment = await prisma.attachment.create({
       data: { ownerId: auth.userId, encounterId: e.id, storageKey, mimeType, sizeBytes: req.file.size, durationSec: body.durationSec },
@@ -237,7 +240,7 @@ defineRoute(encountersRouter, M, {
       encounterId: e.id,
       senderType: isPatient ? 'PATIENT' : 'DOCTOR',
       senderId: auth.userId,
-      type: body.kind === 'voice' ? 'VOICE_NOTE' : 'IMAGE',
+      type: body.kind === 'voice' ? 'VOICE_NOTE' : body.kind === 'video' ? 'VIDEO' : 'IMAGE',
       transcript,
       attachmentId: attachment.id,
       idempotencyKey: body.idempotencyKey,
