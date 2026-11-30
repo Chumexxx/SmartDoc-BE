@@ -1,6 +1,7 @@
 import type { Encounter } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { notFound } from '../lib/errors.js';
+import { env } from '../config/env.js';
 import type { AuthContext } from './middleware.js';
 
 /** Hospitals where this user is an active member (any membership role). */
@@ -35,35 +36,75 @@ async function hasActiveConsent(patientId: string, hospitalIds: string[], fullRe
 }
 
 /**
- * May `auth` view this patient's medical record (profile + history)?
- *  - the patient themself
- *  - a doctor who is/was assigned to one of the patient's encounters
- *  - a doctor currently being asked to take a pending handoff for the patient (to decide whether to accept)
- *  - hospital staff/admins/doctors of a hospital the patient granted FULL_RECORD consent to
- * Doctors must have a VERIFIED licence for any of the doctor routes. Platform admins are deliberately excluded.
+ * May `auth` view this patient's medical record — their ENTIRE history, from every hospital and doctor?
+ *
+ *  - SELF              the patient themself
+ *  - TREATING_DOCTOR   a verified doctor assigned to one of the patient's consultations, while it is open and for
+ *                      CARE_ACCESS_DAYS after it closes ("during their time as their doctor")
+ *  - CARE_TEAM         a verified doctor who is an ACTIVE member of a hospital caring for the patient (a consultation
+ *                      routed there that is open or closed within CARE_ACCESS_DAYS) — colleagues covering or advising
+ *  - PENDING_CASE      a verified doctor eligible to take the patient's waiting case, deciding whether to accept
+ *  - HOSPITAL_CONSENT  doctors/staff of a hospital the patient granted FULL_RECORD consent to (no expiry; the patient
+ *                      withdraws it when they choose)
+ *
+ * When the care window ends, or a doctor leaves the hospital, access stops automatically.
+ * Platform admins are deliberately excluded.
  */
-export type PatientAccessBasis = 'SELF' | 'TREATING_DOCTOR' | 'PENDING_CASE' | 'HOSPITAL_CONSENT';
+export type PatientAccessBasis = 'SELF' | 'TREATING_DOCTOR' | 'CARE_TEAM' | 'PENDING_CASE' | 'HOSPITAL_CONSENT';
 
-export async function patientAccessBasis(auth: AuthContext, patientId: string): Promise<PatientAccessBasis | null> {
-  if (auth.userId === patientId) return 'SELF';
+export interface PatientAccess {
+  basis: PatientAccessBasis;
+  /** When access ends on its own; null = while the consultation is open, or no time limit (self / consent). */
+  until: Date | null;
+}
+
+const careWindowStart = () => new Date(Date.now() - env.CARE_ACCESS_DAYS * 86400_000);
+/** Consultations that still confer access: open, or closed within the care window. */
+const inCareWindow = () => ({ OR: [{ status: { not: 'CLOSED' as const } }, { closedAt: { gte: careWindowStart() } }] });
+
+function accessEnds(encounters: { status: string; closedAt: Date | null }[]): Date | null {
+  if (encounters.some((e) => e.status !== 'CLOSED')) return null;
+  const last = Math.max(...encounters.map((e) => e.closedAt?.getTime() ?? 0));
+  return new Date(last + env.CARE_ACCESS_DAYS * 86400_000);
+}
+
+export async function patientAccess(auth: AuthContext, patientId: string): Promise<PatientAccess | null> {
+  if (auth.userId === patientId) return { basis: 'SELF', until: null };
 
   if (auth.role === 'DOCTOR') {
     const doctor = await prisma.doctorProfile.findUnique({ where: { userId: auth.userId }, select: { verificationStatus: true } });
     if (doctor?.verificationStatus !== 'VERIFIED') return null;
-    const treated = await prisma.encounter.findFirst({ where: { patientId, doctorId: auth.userId }, select: { id: true } });
-    if (treated) return 'TREATING_DOCTOR';
-    if (await isEligibleForPendingHandoff(auth.userId, { patientId })) return 'PENDING_CASE';
+
+    const mine = await prisma.encounter.findMany({ where: { patientId, doctorId: auth.userId, ...inCareWindow() }, select: { status: true, closedAt: true } });
+    if (mine.length) return { basis: 'TREATING_DOCTOR', until: accessEnds(mine) };
+
+    const myHospitals = await hospitalIdsWhere(auth.userId, ['DOCTOR']);
+    if (myHospitals.length) {
+      const atMyHospital = await prisma.encounter.findMany({
+        where: { patientId, hospitalId: { in: myHospitals }, ...inCareWindow() },
+        select: { status: true, closedAt: true },
+      });
+      if (atMyHospital.length) return { basis: 'CARE_TEAM', until: accessEnds(atMyHospital) };
+    }
+    if (await isEligibleForPendingHandoff(auth.userId, { patientId })) return { basis: 'PENDING_CASE', until: null };
   }
 
   if (auth.role === 'DOCTOR' || auth.role === 'HOSPITAL') {
-    if (await hasActiveConsent(patientId, await activeHospitalIds(auth.userId), true)) return 'HOSPITAL_CONSENT';
+    if (await hasActiveConsent(patientId, await activeHospitalIds(auth.userId), true)) return { basis: 'HOSPITAL_CONSENT', until: null };
   }
   return null;
 }
 
-export async function canAccessPatient(auth: AuthContext, patientId: string): Promise<boolean> {
-  return (await patientAccessBasis(auth, patientId)) !== null;
+export async function patientAccessBasis(auth: AuthContext, patientId: string): Promise<PatientAccessBasis | null> {
+  return (await patientAccess(auth, patientId))?.basis ?? null;
 }
+
+export async function canAccessPatient(auth: AuthContext, patientId: string): Promise<boolean> {
+  return (await patientAccess(auth, patientId)) !== null;
+}
+
+/** Bases that let a clinician open ANY of the patient's consultations (read-only), whichever hospital it was at. */
+const FULL_HISTORY: ReadonlySet<PatientAccessBasis> = new Set(['TREATING_DOCTOR', 'CARE_TEAM', 'HOSPITAL_CONSENT']);
 
 /** A verified, on-duty doctor may view encounters waiting in a queue they're eligible to serve. */
 async function isEligibleForPendingHandoff(doctorId: string, where: { patientId?: string; encounterId?: string }) {
@@ -96,9 +137,12 @@ export async function canAccessEncounter(auth: AuthContext, encounter: Pick<Enco
   }
   if ((auth.role === 'HOSPITAL' || auth.role === 'DOCTOR') && encounter.hospitalId) {
     const hospitals = await activeHospitalIds(auth.userId);
-    if (hospitals.includes(encounter.hospitalId)) {
-      return hasActiveConsent(encounter.patientId, [encounter.hospitalId], false);
-    }
+    if (hospitals.includes(encounter.hospitalId) && (await hasActiveConsent(encounter.patientId, [encounter.hospitalId], false))) return true;
+  }
+  // The patient's whole history: a clinician with a full-history basis can read their other consultations too.
+  if (auth.role === 'DOCTOR' || auth.role === 'HOSPITAL') {
+    const access = await patientAccess(auth, encounter.patientId);
+    if (access && FULL_HISTORY.has(access.basis)) return true;
   }
   return false;
 }
