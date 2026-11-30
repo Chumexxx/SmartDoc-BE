@@ -1,0 +1,78 @@
+/** Plain-English descriptions for audit actions, shown to admins, hospitals and patients. */
+const LABELS: Record<string, string> = {
+  'auth.login': 'Signed in',
+  'auth.login.failed': 'Failed sign-in attempt',
+  'auth.mfa.failed': 'Wrong two-step code',
+  'auth.mfa.enabled': 'Turned on two-step verification',
+  'auth.logout': 'Signed out',
+  'auth.logout.all': 'Signed out of all devices',
+  'auth.email.verified': 'Verified email address',
+  'auth.password.reset': 'Reset password',
+  'auth.password.change': 'Changed password',
+  'invite.accepted': 'Accepted hospital invitation',
+  'invite.create': 'Invited a team member',
+  'invite.import': 'Imported a staff roster',
+  'invite.revoke': 'Cancelled an invitation',
+  'user.update': 'Updated account details',
+  'patient.profile.read': 'Viewed own medical profile',
+  'patient.profile.update': 'Updated medical profile',
+  'patient.record.read': "Opened a patient's full record",
+  'patients.list': 'Listed their patients',
+  'consent.grant': 'Gave a hospital access to records',
+  'consent.revoke': "Withdrew a hospital's access to records",
+  'data.export': 'Downloaded a copy of their data',
+  'data.delete': 'Deleted their account',
+  'encounter.create': 'Started a consultation',
+  'encounter.read': 'Opened a consultation',
+  'encounter.messages.read': 'Read consultation messages',
+  'encounter.message.create': 'Sent a message',
+  'encounter.attachment.create': 'Sent a voice note, photo or video',
+  'encounter.request_doctor': 'Asked for a doctor',
+  'encounter.accept': 'Accepted a case',
+  'encounter.close': 'Closed a consultation',
+  'encounter.summary.read': 'Viewed the AI handover note',
+  'encounter.summary.approve': 'Approved the handover note',
+  'encounter.triage.override': 'Changed the triage level',
+  'file.download': 'Opened a file (voice note, photo, video or document)',
+  'prescription.issue': 'Issued a prescription',
+  'prescription.download': 'Downloaded a prescription',
+  'prescription.revoke': 'Revoked a prescription',
+  'call.start': 'Started a call',
+  'call.join': 'Joined a call',
+  'appointment.book': 'Booked an appointment',
+  'appointment.cancelled': 'Cancelled an appointment',
+  'appointment.completed': 'Completed an appointment',
+  'payment.initialize': 'Started a payment',
+  'hospital.update': 'Updated hospital details',
+  'hospital.document.upload': 'Uploaded a hospital document',
+  'hospital.member.activate': 'Reactivated a team member',
+  'hospital.member.deactivate': 'Deactivated a team member',
+  'hospital.encounters.list': "Viewed the hospital's cases",
+  'hospital.patients.list': "Viewed the hospital's patient list",
+  'doctor.verification': "Recorded a doctor's licence check",
+  'doctor.duty.on': 'Went on duty',
+  'doctor.duty.off': 'Went off duty',
+  'admin.user.suspended': 'Suspended an account',
+  'admin.user.active': 'Reactivated an account',
+  'admin.user.reset_mfa': "Reset a user's two-step verification",
+  'admin.user.delete': 'Deleted an account',
+  'admin.user.promote': 'Made a user an administrator',
+  'admin.user.demote': 'Removed an administrator',
+  'admin.hospital.verification': 'Recorded a hospital verification decision',
+  'admin.doctor.verification': "Recorded a doctor's licence check",
+  'admin.audit.read': 'Viewed the audit log',
+  'admin.audit.verify': 'Checked audit log integrity',
+  'admin.audit.export': 'Exported the audit log',
+  'superadmin.create.cli': 'Super admin created from the server',
+};
+
+export function describeAction(action: string): string {
+  if (LABELS[action]) return LABELS[action];
+  const m = action.match(/^patient\.(allergies|medications|conditions)\.(add|remove)$/);
+  if (m) return `${m[2] === 'add' ? 'Added to' : 'Removed from'} ${m[1]}`;
+  return action;
+}
+
+/** Actions that read or change someone's health information (highlighted in the viewers). */
+export const isClinicalAccess = (action: string) =>
+  /^(patient\.|encounter\.(read|messages|summary|triage)|file\.download|prescription\.|hospital\.(patients|encounters))/.test(action);

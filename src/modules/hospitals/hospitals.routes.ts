@@ -7,6 +7,7 @@ import { badRequest, notFound } from '../../lib/errors.js';
 import { assertHospitalRole } from '../../auth/policies.js';
 import { revokeAllForUser } from '../../auth/tokens.js';
 import { audit } from '../audit/audit.service.js';
+import { auditFilters, auditRowDto, queryAudit } from '../audit/audit.query.js';
 import { createInvite, inviteInput, parseRoster } from './invites.js';
 import { DOC_TYPES, ROSTER_TYPES, memoryUpload, putObject, sniffType } from '../files/storage.js';
 import { encounterPeopleInclude, encounterStatusEnum, encounterSummaryDto, toEncounterSummary, triageLevelEnum } from '../encounters/encounter.dto.js';
@@ -506,13 +507,14 @@ defineRoute(hospitalsRouter, M, {
   tags: ['Hospitals'],
   permissions: ['hospital:audit:read'],
   params: hospitalParam,
-  query: pageQuery,
-  response: z.array(z.object({ at: z.string(), action: z.string(), actorName: z.string(), resourceType: z.string(), resourceId: z.string().nullable() })),
-  handler: async ({ auth, params, query }) => {
+  query: auditFilters,
+  response: z.object({ items: z.array(auditRowDto), total: z.number() }),
+  handler: async ({ auth, params, query, req }) => {
     await assertHospitalRole(auth, params.hospitalId, ['ADMIN']);
-    const members = await prisma.hospitalMembership.findMany({ where: { hospitalId: params.hospitalId }, include: { user: { select: { id: true, firstName: true, lastName: true } } } });
-    const names = new Map(members.map((m) => [m.userId, `${m.user.firstName} ${m.user.lastName}`]));
-    const rows = await prisma.auditLog.findMany({ where: { actorId: { in: [...names.keys()] } }, orderBy: { createdAt: 'desc' }, ...paginate(query) });
-    return rows.map((r) => ({ at: r.createdAt.toISOString(), action: r.action, actorName: names.get(r.actorId!) ?? 'Unknown', resourceType: r.resourceType, resourceId: r.resourceId }));
+    // Scoped to actions taken by this hospital's own members (current and former).
+    const members = await prisma.hospitalMembership.findMany({ where: { hospitalId: params.hospitalId }, select: { userId: true } });
+    const result = await queryAudit(query, members.map((m) => m.userId));
+    await audit(req, { action: 'hospital.audit.read', resourceType: 'hospital', resourceId: params.hospitalId });
+    return result;
   },
 });

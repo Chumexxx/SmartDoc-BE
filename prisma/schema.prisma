@@ -631,6 +631,9 @@ model AuditLog {
   userAgent    String?
   metadata     Json?
   createdAt    DateTime @default(now())
+  /// Hash chain (tamper evidence): hash = sha256(prevHash + canonical entry). See audit.service.ts.
+  prevHash     String?
+  hash         String?  @unique
 
   @@index([patientId, createdAt])
   @@index([actorId, createdAt])
