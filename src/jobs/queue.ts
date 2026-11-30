@@ -2,6 +2,7 @@ import PgBoss from 'pg-boss';
 import { env } from '../config/env.js';
 import { logger } from '../lib/logger.js';
 import { escalateOverdueHandoffs } from '../modules/handoffs/handoff.service.js';
+import { escalateSupport, tidySupport } from '../modules/support/support.service.js';
 
 let boss: PgBoss | null = null;
 
@@ -18,6 +19,14 @@ export async function startJobs() {
   await boss.work('handoff-sla-sweep', async () => {
     const n = await escalateOverdueHandoffs();
     if (n) logger.info({ escalated: n }, 'Escalated overdue handoffs');
+  });
+  // Support: escalate tickets past their reply/resolution targets; resolve stale waits; close old resolved tickets.
+  await boss.createQueue('support-sweep');
+  await boss.schedule('support-sweep', '*/15 * * * *');
+  await boss.work('support-sweep', async () => {
+    const escalated = await escalateSupport();
+    const tidied = await tidySupport();
+    if (escalated || tidied.resolved || tidied.closed) logger.info({ escalated, ...tidied }, 'Support sweep');
   });
   logger.info('Background jobs started');
 }

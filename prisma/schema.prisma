@@ -63,6 +63,10 @@ model User {
   updatedAt         DateTime   @updatedAt
 
   mfaRecoveryCodes    MfaRecoveryCode[]
+  supportTickets      SupportTicket[]      @relation("SupportRequester")
+  supportAssigned     SupportTicket[]      @relation("SupportAssignee")
+  supportNotes        SupportNote[]
+  cannedReplies       SupportCannedReply[]
   patientProfile      PatientProfile?
   doctorProfile       DoctorProfile?
   memberships         HospitalMembership[]
@@ -444,6 +448,8 @@ model Attachment {
   durationSec Int?
   createdAt   DateTime   @default(now())
   message     Message?
+  supportMessageId String?         @db.Uuid
+  supportMessage   SupportMessage? @relation(fields: [supportMessageId], references: [id], onDelete: Cascade)
 }
 
 model TriageAssessment {
@@ -690,4 +696,195 @@ model MfaRecoveryCode {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+}
+
+// ───────────────────────────── Support & help centre ─────────────────────────────
+
+enum SupportCategory {
+  CONSULTATION
+  PAYMENT
+  REFUND
+  ACCOUNT
+  SECURITY
+  PRIVACY
+  DOCTOR_CONDUCT
+  HOSPITAL
+  VERIFICATION
+  TECHNICAL
+  FEEDBACK
+  OTHER
+}
+
+enum SupportPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum SupportStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_ON_USER
+  RESOLVED
+  CLOSED
+}
+
+enum SupportSource {
+  APP // signed-in user, web or mobile
+  CONTACT_FORM // public contact form, no account needed
+  SYSTEM
+}
+
+enum SupportAuthor {
+  USER
+  STAFF
+  SYSTEM
+}
+
+/// A support request. Requesters see only their own; SmartDoc admins work the queue. Message text is encrypted.
+model SupportTicket {
+  id                String          @id @default(uuid()) @db.Uuid
+  /// Short reference people can quote, e.g. SD-7K3QX9
+  reference         String          @unique
+  userId            String?         @db.Uuid
+  user              User?           @relation("SupportRequester", fields: [userId], references: [id], onDelete: SetNull)
+  /// Contact-form requesters without an account (or a different contact address)
+  contactName       String?
+  contactEmail      String?
+  contactPhone      String?
+  /// Hash of the secret link a contact-form requester uses to follow their request
+  accessTokenHash   String?         @unique
+  subject           String
+  category          SupportCategory
+  priority          SupportPriority @default(NORMAL)
+  status            SupportStatus   @default(OPEN)
+  source            SupportSource   @default(APP)
+  assignedToId      String?         @db.Uuid
+  assignedTo        User?           @relation("SupportAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  /// Optional context the requester linked (admins see references and status only, never clinical content)
+  encounterId       String?         @db.Uuid
+  paymentId         String?         @db.Uuid
+  hospitalId        String?         @db.Uuid
+  firstResponseAt   DateTime?
+  resolvedAt        DateTime?
+  closedAt          DateTime?
+  escalatedAt       DateTime?
+  escalationReason  String?
+  reopenedCount     Int             @default(0)
+  mergedIntoId      String?         @db.Uuid
+  csatRating        Int?
+  csatComment       String?
+  csatAt            DateTime?
+  lastUserMessageAt DateTime?
+  lastStaffMessageAt DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  messages SupportMessage[]
+  notes    SupportNote[]
+
+  @@index([status, priority])
+  @@index([assignedToId, status])
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@index([contactEmail])
+}
+
+model SupportMessage {
+  id          String        @id @default(uuid()) @db.Uuid
+  ticketId    String        @db.Uuid
+  ticket      SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorType  SupportAuthor
+  authorId    String?       @db.Uuid
+  bodyEnc     String
+  createdAt   DateTime      @default(now())
+  attachments Attachment[]
+
+  @@index([ticketId, createdAt])
+}
+
+/// Internal notes on a ticket: staff only, never shown to the requester.
+model SupportNote {
+  id        String        @id @default(uuid()) @db.Uuid
+  ticketId  String        @db.Uuid
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId  String        @db.Uuid
+  author    User          @relation(fields: [authorId], references: [id])
+  body      String
+  createdAt DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
+}
+
+/// Saved replies for support staff, with {{first_name}}, {{reference}} and {{agent_name}} placeholders.
+model SupportCannedReply {
+  id          String           @id @default(uuid()) @db.Uuid
+  title       String
+  body        String
+  category    SupportCategory?
+  useCount    Int              @default(0)
+  createdById String           @db.Uuid
+  createdBy   User             @relation(fields: [createdById], references: [id])
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  deletedAt   DateTime?
+}
+
+enum HelpAudience {
+  EVERYONE
+  PATIENT
+  DOCTOR
+  HOSPITAL
+}
+
+enum HelpStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// Help-centre article (markdown). Searchable by full text; readers rate whether it helped.
+model HelpArticle {
+  id           String                  @id @default(uuid()) @db.Uuid
+  slug         String                  @unique
+  title        String
+  summary      String
+  body         String
+  category     String
+  audiences    HelpAudience[]
+  status       HelpStatus              @default(DRAFT)
+  featured     Boolean                 @default(false)
+  sortOrder    Int                     @default(0)
+  views        Int                     @default(0)
+  helpfulYes   Int                     @default(0)
+  helpfulNo    Int                     @default(0)
+  publishedAt  DateTime?
+  updatedById  String?                 @db.Uuid
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+  searchVector Unsupported("tsvector")?
+  feedback     HelpArticleFeedback[]
+
+  @@index([status, category])
+}
+
+model HelpArticleFeedback {
+  id        String      @id @default(uuid()) @db.Uuid
+  articleId String      @db.Uuid
+  article   HelpArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  helpful   Boolean
+  comment   String?
+  createdAt DateTime    @default(now())
+
+  @@index([articleId, createdAt])
+}
+
+/// What people searched the help centre for, and whether anything matched (to find missing articles). No user link.
+model HelpSearch {
+  id        String   @id @default(uuid()) @db.Uuid
+  query     String
+  results   Int
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

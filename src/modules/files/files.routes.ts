@@ -12,8 +12,10 @@ export const filesRouter = Router();
 const M = '/files';
 
 async function canAccessAttachment(auth: AuthContext, attachmentId: string) {
-  const a = await prisma.attachment.findUnique({ where: { id: attachmentId }, include: { encounter: true } });
+  const a = await prisma.attachment.findUnique({ where: { id: attachmentId }, include: { encounter: true, supportMessage: { select: { ticket: { select: { userId: true } } } } } });
   if (!a) return null;
+  // Support attachments: the requester and SmartDoc support staff.
+  if (a.supportMessage) return a.supportMessage.ticket.userId === auth.userId || auth.role === 'ADMIN' || auth.role === 'SUPER_ADMIN' ? a : null;
   if (a.encounter && (await canAccessEncounter(auth, a.encounter))) return a;
   if (a.hospitalId) {
     if (auth.role === 'ADMIN' || auth.role === 'SUPER_ADMIN') return a; // admins review hospital accreditation documents

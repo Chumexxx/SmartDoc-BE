@@ -20,6 +20,10 @@ import { appointmentsRouter } from './modules/appointments/appointments.routes.j
 import { paymentsRouter, paystackWebhook } from './modules/payments/payments.routes.js';
 import { adminRouter } from './modules/admin/admin.routes.js';
 import { analyticsRouter } from './modules/analytics/analytics.routes.js';
+import { supportRouter } from './modules/support/support.routes.js';
+import { supportAdminRouter } from './modules/support/support.admin.routes.js';
+import { supportMetricsRouter } from './modules/support/support.metrics.js';
+import { helpAdminRouter, helpRouter } from './modules/support/help.routes.js';
 
 export function buildOpenApiDocument() {
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
@@ -79,6 +83,11 @@ export function createApp() {
   api.use('/payments', paymentsRouter);
   api.use('/admin', adminRouter);
   api.use('/admin', analyticsRouter);
+  api.use('/support', supportRouter);
+  api.use('/help', helpRouter);
+  api.use('/admin/support', supportMetricsRouter);
+  api.use('/admin/support', supportAdminRouter);
+  api.use('/admin/help', helpAdminRouter);
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);

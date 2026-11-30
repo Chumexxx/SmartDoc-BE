@@ -59,6 +59,7 @@ export const PERMISSIONS = [
   'admin:doctors:verify',
   'admin:audit:read',
   'admin:stats:read',
+  'admin:support:manage', // work the support queue, canned replies, help centre
   'admin:admins:manage', // promote / demote platform admins — super admin only
 ] as const;
 
@@ -132,6 +133,7 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     'admin:doctors:verify',
     'admin:audit:read',
     'admin:stats:read',
+    'admin:support:manage',
   ]),
   SUPER_ADMIN: new Set<Permission>([
     ...SELF,
@@ -141,6 +143,7 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlySet<Permission>> = {
     'admin:doctors:verify',
     'admin:audit:read',
     'admin:stats:read',
+    'admin:support:manage',
     'admin:admins:manage',
   ]),
 };

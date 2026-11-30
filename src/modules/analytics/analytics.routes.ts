@@ -197,6 +197,7 @@ defineRoute(analyticsRouter, M, {
     doctorsToVerify: z.array(z.object({ id: z.string(), name: z.string(), mdcn: z.string(), hospitals: z.array(z.string()), ...slaFields })),
     overdueCases: z.array(z.object({ encounterId: z.string(), title: z.string(), triageLevel: levelEnum, escalations: z.number(), waitingMinutes: z.number() })),
     failedPaymentsLast7Days: z.number(),
+    support: z.object({ urgentOpen: z.number(), overdue: z.number(), unassigned: z.number() }),
     sla: z.object({ hospitalReviewHours: z.number(), doctorLicenceReviewHours: z.number(), handoffMinutes: z.record(z.string(), z.number()) }),
   }),
   handler: () => A.attention(),

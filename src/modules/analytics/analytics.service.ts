@@ -351,6 +351,11 @@ export async function attention() {
     doctorsToVerify: doctors.map((d) => ({ id: d.userId, name: `Dr ${d.user.firstName} ${d.user.lastName}`, mdcn: d.mdcnLicenseNumber, hospitals: d.user.memberships.map((m) => m.hospital.name), ...slaState(d.createdAt, ADMIN_SLA.doctorLicenceReviewHours * 3600_000) })),
     overdueCases: overdue.map((h) => ({ encounterId: h.encounter.id, title: h.encounter.title, triageLevel: h.triageLevel, escalations: h.escalationCount, waitingMinutes: Math.round((Date.now() - h.createdAt.getTime()) / 60_000) })),
     failedPaymentsLast7Days: failed,
+    support: {
+      urgentOpen: await prisma.supportTicket.count({ where: { priority: { in: ['URGENT', 'HIGH'] }, status: { in: ['OPEN', 'IN_PROGRESS'] }, mergedIntoId: null } }),
+      overdue: await prisma.supportTicket.count({ where: { escalatedAt: { not: null }, status: { in: ['OPEN', 'IN_PROGRESS'] }, mergedIntoId: null } }),
+      unassigned: await prisma.supportTicket.count({ where: { assignedToId: null, status: { in: ['OPEN', 'IN_PROGRESS'] }, mergedIntoId: null } }),
+    },
     sla: { hospitalReviewHours: ADMIN_SLA.hospitalReviewHours, doctorLicenceReviewHours: ADMIN_SLA.doctorLicenceReviewHours, handoffMinutes: ADMIN_SLA.handoffMinutes },
   };
 }
