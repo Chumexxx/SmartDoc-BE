@@ -4,7 +4,7 @@ import { assertHospitalRole } from '../../core/access/policies.js';
 import type { AuthContext } from '../../middleware/auth.middleware.js';
 import { verifyPassword } from '../auth/password.service.js';
 import { verifySecondFactor } from '../auth/mfa.service.js';
-import { queryAudit } from '../audit/audit.query.js';
+import { queryAudit } from '../audit/audit.service.js';
 import { DOC_TYPES, ROSTER_TYPES, putObject, sniffType } from '../files/storage.service.js';
 import { closeHospital } from '../users/account-deletion.service.js';
 import { createInvite, parseRoster, type InviteInput } from './invite.service.js';

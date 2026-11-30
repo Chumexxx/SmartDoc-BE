@@ -21,6 +21,7 @@ import { clinicalRouter } from './modules/clinical/clinical.routes.js';
 import { appointmentsRouter } from './modules/appointments/appointments.routes.js';
 import { paymentsRouter, paystackWebhook } from './modules/payments/payments.routes.js';
 import { adminRouter } from './modules/admin/admin.routes.js';
+import { auditRouter } from './modules/audit/audit.routes.js';
 import { analyticsRouter } from './modules/analytics/analytics.routes.js';
 import { supportRouter } from './modules/support/support.routes.js';
 import { supportAdminRouter } from './modules/support/support-admin.routes.js';
@@ -86,6 +87,7 @@ export function createApp() {
   api.use('/appointments', appointmentsRouter);
   api.use('/payments', paymentsRouter);
   api.use('/admin', adminRouter);
+  api.use('/admin', auditRouter);
   api.use('/admin', analyticsRouter);
   api.use('/support', supportRouter);
   api.use('/help', helpRouter);

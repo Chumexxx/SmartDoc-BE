@@ -1,8 +1,10 @@
 import type { Request } from 'express';
 import type { AuditLog, Prisma } from '@prisma/client';
-import { prisma } from '../../core/database/prisma.js';
 import { logger } from '../../core/logging/logger.js';
 import { sha256 } from '../../core/security/crypto.js';
+import { auditRepository as repo } from './audit.repository.js';
+import { describeAction, isClinicalAccess } from './audit.model.js';
+import type { AuditFilters, AuditRow } from './audit.dto.js';
 
 export interface AuditEntry {
   action: string;
@@ -35,14 +37,12 @@ export function entryHash(prevHash: string, e: Hashable) {
 }
 
 export const GENESIS = 'smartdoc-audit-genesis';
-const CHAIN_LOCK = 730_201; // pg advisory lock id: serialises appends so the chain has no forks
 
 /**
  * Append-only, tamper-evident access log.
  *  - A database trigger rejects UPDATE / DELETE / TRUNCATE on the table.
- *  - Every entry also stores sha256(previous entry's hash + this entry), so anyone who bypasses the
- *    trigger (e.g. a database owner disabling it) and edits or removes a row breaks the chain, which
- *    GET /admin/audit/verify detects.
+ *  - Every entry also stores sha256(previous entry's hash + this entry), so anyone who bypasses the trigger (e.g. a
+ *    database owner disabling it) and edits or removes a row breaks the chain, which GET /admin/audit/verify detects.
  * Writes are awaited so that a request touching health data cannot succeed without leaving a trail.
  */
 export async function audit(req: Request | null, entry: AuditEntry, actor?: { userId: string; role: string } | null) {
@@ -62,14 +62,7 @@ export async function audit(req: Request | null, entry: AuditEntry, actor?: { us
     createdAt: new Date(),
   };
   try {
-    await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CHAIN_LOCK})`;
-      const last = await tx.auditLog.findFirst({ where: { hash: { not: null } }, orderBy: { id: 'desc' }, select: { hash: true } });
-      const prevHash = last?.hash ?? GENESIS;
-      await tx.auditLog.create({
-        data: { ...row, metadata: metadata ?? undefined, prevHash, hash: entryHash(prevHash, row) },
-      });
-    });
+    await repo.appendChained({ ...row, metadata: metadata ?? undefined }, (prevHash) => entryHash(prevHash, row), GENESIS);
   } catch (err) {
     logger.error({ err, action: entry.action }, 'Failed to write audit log');
     throw err;
@@ -88,16 +81,12 @@ export interface ChainReport {
 
 /** Recompute every hash in order. Any edited, inserted or deleted entry shows up as a break. */
 export async function verifyChain(): Promise<ChainReport> {
-  const unchained = await prisma.auditLog.count({ where: { hash: null } });
+  const unchained = await repo.countUnchained();
   let expectedPrev = GENESIS;
   let checked = 0;
   let cursor: bigint | undefined;
   for (;;) {
-    const batch = await prisma.auditLog.findMany({
-      where: { hash: { not: null }, ...(cursor !== undefined ? { id: { gt: cursor } } : {}) },
-      orderBy: { id: 'asc' },
-      take: 2000,
-    });
+    const batch = await repo.chainedBatch(cursor);
     if (!batch.length) break;
     for (const r of batch) {
       if (r.prevHash !== expectedPrev) {
@@ -112,4 +101,46 @@ export async function verifyChain(): Promise<ChainReport> {
     cursor = batch[batch.length - 1]!.id;
   }
   return { ok: true, checked, unchained, firstBrokenId: null, problem: null, lastHash: checked ? expectedPrev : null };
+}
+
+const CLINICAL_PREFIXES = ['patient.', 'encounter.read', 'encounter.messages', 'encounter.summary', 'encounter.triage', 'file.download', 'prescription.', 'hospital.patients', 'hospital.encounters'];
+
+/** Search the trail. `scopeActorIds` restricts results to actions by those users (hospital-scoped views). */
+export async function queryAudit(f: AuditFilters, scopeActorIds?: string[]): Promise<{ items: AuditRow[]; total: number }> {
+  const and: Prisma.AuditLogWhereInput[] = [];
+  if (scopeActorIds) and.push({ actorId: { in: scopeActorIds } });
+  if (f.actorId) and.push({ actorId: f.actorId });
+  if (f.actor) and.push({ actorId: { in: await repo.idsMatching(f.actor) } });
+  if (f.patientId) and.push({ patientId: f.patientId });
+  if (f.patient) and.push({ patientId: { in: await repo.idsMatching(f.patient) } });
+  if (f.action) and.push({ action: { startsWith: f.action } });
+  if (f.resourceType) and.push({ resourceType: f.resourceType });
+  if (f.from) and.push({ createdAt: { gte: new Date(f.from) } });
+  if (f.to) and.push({ createdAt: { lte: new Date(f.to) } });
+  if (f.clinicalOnly) and.push({ OR: CLINICAL_PREFIXES.map((p) => ({ action: { startsWith: p } })) });
+  const where: Prisma.AuditLogWhereInput = and.length ? { AND: and } : {};
+
+  const [rows, total] = await Promise.all([repo.page(where, (f.page - 1) * f.pageSize, f.pageSize), repo.count(where)]);
+  const people = await repo.people([...new Set(rows.flatMap((r) => [r.actorId, r.patientId]).filter((x): x is string => !!x))]);
+  const byId = new Map(people.map((p) => [p.id, p]));
+  const items = rows.map((r) => {
+    const a = r.actorId ? byId.get(r.actorId) : undefined;
+    const p = r.patientId ? byId.get(r.patientId) : undefined;
+    return {
+      id: r.id.toString(),
+      at: r.createdAt.toISOString(),
+      action: r.action,
+      description: describeAction(r.action),
+      clinical: isClinicalAccess(r.action),
+      actor: a ? { id: a.id, name: `${a.firstName} ${a.lastName}`, email: a.email, role: r.actorRole ?? a.role } : null,
+      patient: p ? { id: p.id, name: `${p.firstName} ${p.lastName}`, email: p.email } : null,
+      resourceType: r.resourceType,
+      resourceId: r.resourceId,
+      ip: r.ip,
+      userAgent: r.userAgent,
+      metadata: r.metadata ?? null,
+      hash: r.hash,
+    };
+  });
+  return { items, total };
 }

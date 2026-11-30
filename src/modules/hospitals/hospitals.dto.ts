@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Hospital } from '@prisma/client';
-import { auditFilters, auditRowDto } from '../audit/audit.query.js';
+import { auditFilters, auditRowDto } from '../audit/audit.dto.js';
 import { encounterStatusEnum, encounterSummaryDto, triageLevelEnum } from '../encounters/encounter.dto.js';
 import { inviteInput } from './invite.service.js';
 
