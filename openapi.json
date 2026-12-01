@@ -6962,6 +6962,52 @@
         }
       }
     },
+    "/api/v1/encounters/voice": {
+      "get": {
+        "summary": "Voice features available: transcription (talk to the AI) and speech (hear replies in a natural Nigerian voice)",
+        "tags": [
+          "Encounters"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "transcription": {
+                      "type": "boolean"
+                    },
+                    "speech": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "transcription",
+                    "speech"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
     "/api/v1/encounters": {
       "post": {
         "summary": "Start a new consultation with the AI assistant",
@@ -8518,6 +8564,72 @@
                     "aiMessage",
                     "emergency",
                     "triageLevel"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/encounters/{id}/messages/{messageId}/speech": {
+      "post": {
+        "summary": "Read a reply aloud: returns a short-lived link to the audio (503 SPEECH_UNAVAILABLE when no voice provider is set; use the device voice)",
+        "tags": [
+          "Encounters"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "messageId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "expiresAt"
                   ]
                 }
               }

@@ -23,6 +23,7 @@ This repository is the backend. It is one of three:
 - [How a consultation flows](#how-a-consultation-flows)
 - [Who can see a patient's record](#who-can-see-a-patients-record)
 - [Admin console and analytics](#admin-console-and-analytics)
+- [Talking to the AI by voice](#talking-to-the-ai-by-voice)
 - [Logging and error reporting](#logging-and-error-reporting)
 - [Audit trail](#audit-trail)
 - [Security model](#security-model)
@@ -82,6 +83,7 @@ Every variable is documented in [`.env.example`](.env.example). The app runs wit
 | `LIVEKIT_*` | Call endpoints return 503 |
 | `SMTP_HOST` | Emails, including one-time codes, are printed to the console |
 | `SMS_PROVIDER=console` | SMS alerts are printed to the console |
+| `STT_PROVIDER` / `TTS_PROVIDER` / `SPITCH_API_KEY` | Voice notes are kept for doctors but not transcribed, and replies are read by the device's own voice. See [Talking to the AI by voice](#talking-to-the-ai-by-voice) |
 | `STORAGE_DRIVER=local` | Encrypted files go to a private local folder instead of S3 |
 
 Other settings worth knowing about:
@@ -183,6 +185,18 @@ Everything under `/api/v1/admin/*` requires the `ADMIN` or `SUPER_ADMIN` role, t
 | `export?table=` | Any table as CSV. Exports are audited, and cells are protected against spreadsheet formula injection |
 
 Sections are cached for 60 seconds. They return aggregates only; no patient can be identified from them.
+
+## Talking to the AI by voice
+
+Patients who can't type, or would rather not, can speak to the assistant and hear its answers.
+
+1. **Speaking.** The patient records a voice note in the chat. With `STT_PROVIDER=spitch` it is transcribed in the consultation's language (Nigerian English, Pidgin, Yoruba, Hausa or Igbo), the transcript is stored encrypted next to the recording, and the AI answers what was said. If transcription is off or fails, nothing is lost: the voice note is kept for the doctor, and the AI asks the patient to type a short summary.
+2. **Listening.** Every assistant and doctor reply has a **Listen** button, and patients can switch on **Read replies aloud** so each new answer plays automatically. With `TTS_PROVIDER=spitch` the server reads the reply in a natural Nigerian voice for that language (`POST /encounters/:id/messages/:messageId/speech`). The audio is generated once, stored encrypted like any other media, served through a short-lived signed link, and each playback is audited. Without a provider the endpoint answers `503 SPEECH_UNAVAILABLE`, and the apps fall back to the device's own voice. Where the device has no voice for Yoruba, Hausa or Igbo, the app says so rather than reading the text with an English voice.
+3. **Capabilities.** `GET /encounters/voice` tells the apps which of the two is switched on, so they show the right hint.
+
+[Spitch](https://spitch.app) is used because it is built for Nigerian languages. It is behind small adapters (`src/integrations/stt.client.ts`, `tts.client.ts`), so another provider can be added without touching the rest of the app. Speech quality in Yoruba, Hausa, Igbo and Pidgin should be checked by native speakers before launch.
+
+**Voice notes on iPhones.** The web app records voice notes as AAC (MP4) where the browser supports it, because iPhones can't play WebM. Older browsers that can only record WebM still work, but those notes won't play on an iPhone.
 
 ## Logging and error reporting
 

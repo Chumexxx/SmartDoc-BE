@@ -1,10 +1,12 @@
 import type { Language } from '@prisma/client';
+import { env } from '../config/env.js';
+import { spitchTranscribe } from './spitch.js';
 
 /**
- * Speech-to-text seam for voice notes. To enable transcription, implement this interface for a
- * provider that handles Nigerian English, Pidgin, Yoruba, Hausa and Igbo, and return it from getStt().
- * Until then voice notes are stored and played back to doctors, and the AI asks the patient to type
- * a short summary so triage is never blocked on transcription.
+ * Speech-to-text for patients' voice notes, so a patient who can't type can talk to the AI.
+ * STT_PROVIDER=spitch transcribes Nigerian English, Pidgin, Yoruba, Hausa and Igbo. With no provider, voice notes
+ * are still stored and played back to doctors, and the AI asks the patient to type a short summary, so triage is
+ * never blocked on transcription.
  */
 export interface SttProvider {
   readonly name: string;
@@ -18,7 +20,14 @@ class NoTranscription implements SttProvider {
   }
 }
 
-let stt: SttProvider = new NoTranscription();
+class SpitchStt implements SttProvider {
+  readonly name = 'spitch';
+  transcribe(audio: Buffer, mimeType: string, language: Language) {
+    return spitchTranscribe(audio, mimeType, language);
+  }
+}
+
+let stt: SttProvider = env.STT_PROVIDER === 'spitch' && env.SPITCH_API_KEY ? new SpitchStt() : new NoTranscription();
 export const getStt = () => stt;
 export const setStt = (p: SttProvider) => {
   stt = p;

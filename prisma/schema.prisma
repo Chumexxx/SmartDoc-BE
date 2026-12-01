@@ -459,7 +459,10 @@ model Message {
   bodyEnc        String?
   transcriptEnc  String?
   attachmentId   String?     @unique @db.Uuid
-  attachment     Attachment? @relation(fields: [attachmentId], references: [id])
+  attachment     Attachment? @relation("MessageAttachment", fields: [attachmentId], references: [id])
+  // The message read aloud (AI and doctor replies), generated the first time a patient asks to hear it
+  speechAttachmentId String?     @unique @db.Uuid
+  speech             Attachment? @relation("MessageSpeech", fields: [speechAttachmentId], references: [id], onDelete: SetNull)
   // Client-generated key so offline retries never create duplicates
   idempotencyKey String?
   readAt         DateTime?
@@ -481,7 +484,8 @@ model Attachment {
   sizeBytes   Int
   durationSec Int?
   createdAt   DateTime   @default(now())
-  message     Message?
+  message     Message?   @relation("MessageAttachment")
+  speechFor   Message?   @relation("MessageSpeech")
   supportMessageId String?         @db.Uuid
   supportMessage   SupportMessage? @relation(fields: [supportMessageId], references: [id], onDelete: Cascade)
 }

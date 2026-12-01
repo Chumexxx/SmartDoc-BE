@@ -4,11 +4,22 @@ import { aiLimiter } from '../middleware/rate-limit.middleware.js';
 import { memoryUpload } from '../integrations/storage.js';
 import { encountersController as c } from '../controllers/encounters.controller.js';
 import { MEDIA_MAX_MB } from '../models/encounters.model.js';
-import { closeEncounter, getEncounter, listEncounters, listMessages, markRead, requestDoctorContract, sendAttachment, sendText, startEncounter } from '../dtos/encounters.dto.js';
+import { messageSpeech, voiceCapabilities, closeEncounter, getEncounter, listEncounters, listMessages, markRead, requestDoctorContract, sendAttachment, sendText, startEncounter } from '../dtos/encounters.dto.js';
 
 export const encountersRouter = Router();
 const M = '/encounters';
 const tags = ['Encounters'];
+
+// Before '/:id' so "voice" isn't read as a consultation id.
+defineRoute(encountersRouter, M, {
+  ...voiceCapabilities,
+  method: 'get',
+  path: '/voice',
+  tags,
+  permissions: ['encounters:read'],
+  summary: 'Voice features available: transcription (talk to the AI) and speech (hear replies in a natural Nigerian voice)',
+  handler: c.voice,
+});
 
 defineRoute(encountersRouter, M, {
   ...startEncounter,
@@ -72,6 +83,17 @@ defineRoute(encountersRouter, M, {
   middleware: [aiLimiter, memoryUpload(MEDIA_MAX_MB.video).single('file')],
   summary: 'Send a voice note, photo or video (multipart: file, kind=voice|image|video, durationSec, idempotencyKey). Limits: voice/photo 15 MB, video 50 MB.',
   handler: c.sendAttachment,
+});
+
+defineRoute(encountersRouter, M, {
+  ...messageSpeech,
+  method: 'post',
+  path: '/:id/messages/:messageId/speech',
+  tags,
+  permissions: ['encounters:read'],
+  middleware: [aiLimiter],
+  summary: 'Read a reply aloud: returns a short-lived link to the audio (503 SPEECH_UNAVAILABLE when no voice provider is set; use the device voice)',
+  handler: c.speech,
 });
 
 defineRoute(encountersRouter, M, {

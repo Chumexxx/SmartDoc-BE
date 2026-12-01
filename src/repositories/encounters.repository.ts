@@ -30,6 +30,14 @@ export const encountersRepository = {
 
   createAttachment: (data: { ownerId: string; encounterId: string; storageKey: string; mimeType: string; sizeBytes: number; durationSec?: number }) => prisma.attachment.create({ data }),
 
+  findMessage: (encounterId: string, messageId: string) => prisma.message.findFirst({ where: { id: messageId, encounterId } }),
+
+  /** Attach the spoken version of a message, unless a concurrent request already did (then the stored one wins). */
+  setSpeech: async (messageId: string, attachmentId: string) => {
+    await prisma.message.updateMany({ where: { id: messageId, speechAttachmentId: null }, data: { speechAttachmentId: attachmentId } });
+    return (await prisma.message.findUniqueOrThrow({ where: { id: messageId }, select: { speechAttachmentId: true } })).speechAttachmentId!;
+  },
+
   markReadExcept: (encounterId: string, readerId: string, at: Date) =>
     prisma.message.updateMany({ where: { encounterId, readAt: null, OR: [{ senderId: null }, { senderId: { not: readerId } }] }, data: { readAt: at } }),
 

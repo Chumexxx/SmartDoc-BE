@@ -41,7 +41,10 @@ const schema = z.object({
   ANTHROPIC_API_KEY: z.string().default(''),
   AI_MODEL: z.string().default('claude-opus-5-5'),
 
-  STT_PROVIDER: z.enum(['none']).default('none'),
+  // Voice: patients can talk to the AI (speech-to-text) and hear its answers (text-to-speech) in their language.
+  STT_PROVIDER: z.enum(['none', 'spitch']).default('none'),
+  TTS_PROVIDER: z.enum(['none', 'spitch']).default('none'),
+  SPITCH_API_KEY: z.string().default(''),
 
   LIVEKIT_URL: z.string().default(''),
   LIVEKIT_API_KEY: z.string().default(''),
