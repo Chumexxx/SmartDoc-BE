@@ -98,8 +98,15 @@ describe('admins keep the registry up to date', () => {
     const imported = await api().post('/api/v1/admin/facility-registry/import').set(bearer(admin.token)).attach('file', csv, { filename: 'hfr.csv', contentType: 'text/csv' }).expect(200);
     expect(imported.body).toMatchObject({ created: 1, updated: 0, skippedCount: 0 });
 
-    const pending = await api().get('/api/v1/admin/hospitals').query({ status: 'PENDING', pageSize: 100 }).set(bearer(admin.token)).expect(200);
-    const mine = pending.body.find((x: { id: string }) => x.id === h.hospitalId);
+    // The verification queue is oldest first, and a reused test database can hold many pending hospitals: page through.
+    let mine: { registrationNumber: string; registry: unknown } | undefined;
+    for (let page = 1; !mine; page++) {
+      const pending = await api().get('/api/v1/admin/hospitals').query({ status: 'PENDING', pageSize: 100, page }).set(bearer(admin.token)).expect(200);
+      mine = pending.body.find((x: { id: string }) => x.id === h.hospitalId);
+      if (pending.body.length < 100) break;
+    }
+    expect(mine).toBeDefined();
+    if (!mine) return;
     expect(mine.registry).toMatchObject({ facilityCode: mine.registrationNumber, state: 'Lagos', ownership: 'Private', facilityLevel: 'Secondary' });
     const stats = await api().get('/api/v1/admin/facility-registry').set(bearer(admin.token)).expect(200);
     expect(stats.body.total).toBeGreaterThan(0);

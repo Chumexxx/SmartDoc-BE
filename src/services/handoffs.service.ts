@@ -68,31 +68,47 @@ export async function requestDoctor(encounter: Encounter, level: TriageLevel, re
  * Runs every minute (pg-boss cron). Any handoff past its SLA is widened to the national pool and the routed hospital's
  * administrators are told; repeated misses keep re-alerting and tell the patient.
  */
-export async function escalateOverdueHandoffs(now = new Date()) {
-  const overdue = await repo.overdue(now);
-  for (const h of overdue) {
-    const nextCount = h.escalationCount + 1;
-    await repo.update(h.id, { status: 'ESCALATED', escalationCount: nextCount, targetHospitalId: null, slaDeadline: deadline(h.triageLevel) });
-    await alertDoctors(h.encounter, h.triageLevel, null);
+/** Overdue cases handled per batch, and the most batches one sweep runs (it runs again a minute later). */
+const SWEEP_BATCH = 100;
+const SWEEP_MAX_BATCHES = 20;
 
-    const hospitalId = h.targetHospitalId ?? h.encounter.hospitalId;
-    if (hospitalId) {
-      await notify(
-        await repo.hospitalAdminIds(hospitalId),
-        { type: 'queue.sla_breach', title: `${h.triageLevel} case waiting too long`, body: 'A case has passed its response time. Assign a doctor.', data: { encounterId: h.encounterId } },
-        { urgent: true, sms: h.triageLevel === 'RED' },
-      );
+export async function escalateOverdueHandoffs(now = new Date()) {
+  // Every overdue case, most severe first, in batches: with a fixed-size unordered batch, an emergency could be
+  // skipped minute after minute whenever more than one batch of cases was overdue.
+  const handled: string[] = [];
+  for (let batch = 0; batch < SWEEP_MAX_BATCHES; batch++) {
+    const overdue = await repo.overdue(now, handled, SWEEP_BATCH);
+    for (const h of overdue) {
+      handled.push(h.id);
+      await escalate(h);
     }
-    if (nextCount === 1 || nextCount % 3 === 0) {
-      await systemMessage(
-        h.encounterId,
-        h.triageLevel === 'RED' || h.triageLevel === 'ORANGE'
-          ? "We're still connecting you to a doctor. If you feel worse, go to the nearest emergency department or call 112 now."
-          : "We're still finding a doctor for you. Thank you for waiting.",
-      );
-    }
+    if (overdue.length < SWEEP_BATCH) break;
   }
-  return overdue.length;
+  return handled.length;
+}
+
+/** Widen one overdue case to every on-duty doctor, tell its hospital, and reassure the patient. */
+async function escalate(h: Awaited<ReturnType<typeof repo.overdue>>[number]) {
+  const nextCount = h.escalationCount + 1;
+  await repo.update(h.id, { status: 'ESCALATED', escalationCount: nextCount, targetHospitalId: null, slaDeadline: deadline(h.triageLevel) });
+  await alertDoctors(h.encounter, h.triageLevel, null);
+
+  const hospitalId = h.targetHospitalId ?? h.encounter.hospitalId;
+  if (hospitalId) {
+    await notify(
+      await repo.hospitalAdminIds(hospitalId),
+      { type: 'queue.sla_breach', title: `${h.triageLevel} case waiting too long`, body: 'A case has passed its response time. Assign a doctor.', data: { encounterId: h.encounterId } },
+      { urgent: true, sms: h.triageLevel === 'RED' },
+    );
+  }
+  if (nextCount === 1 || nextCount % 3 === 0) {
+    await systemMessage(
+      h.encounterId,
+      h.triageLevel === 'RED' || h.triageLevel === 'ORANGE'
+        ? "We're still connecting you to a doctor. If you feel worse, go to the nearest emergency department or call 112 now."
+        : "We're still finding a doctor for you. Thank you for waiting.",
+    );
+  }
 }
 
 /**
