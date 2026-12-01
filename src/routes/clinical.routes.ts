@@ -3,6 +3,9 @@ import { defineRoute } from './define-route.js';
 import { clinicalController as c } from '../controllers/clinical.controller.js';
 import {
   acceptContract,
+  requestRecording,
+  respondToRecording,
+  stopRecording,
   approveSummary,
   encounterPrescriptions,
   endCall,
@@ -157,6 +160,40 @@ defineRoute(clinicalRouter, M, {
   summary: 'End or decline a call',
   handler: c.endCall,
 });
+
+// Recording a call: only when both people agree. Either can stop it at any time.
+defineRoute(clinicalRouter, M, {
+  ...requestRecording,
+  method: 'post',
+  path: '/calls/:id/recording',
+  tags: ['Calls'],
+  permissions: ['calls:join'],
+  summary: 'Ask to record the call (counts as your consent). Recording starts only when the other person agrees. 503 RECORDING_UNAVAILABLE when not set up.',
+  handler: c.requestRecording,
+});
+
+defineRoute(clinicalRouter, M, {
+  ...respondToRecording,
+  method: 'post',
+  path: '/calls/:id/recording/respond',
+  tags: ['Calls'],
+  permissions: ['calls:join'],
+  summary: 'Agree to (starts recording) or decline the other person’s request to record',
+  handler: c.respondToRecording,
+});
+
+defineRoute(clinicalRouter, M, {
+  ...stopRecording,
+  method: 'post',
+  path: '/calls/:id/recording/stop',
+  tags: ['Calls'],
+  permissions: ['calls:join'],
+  summary: 'Stop recording. The recording is saved, encrypted, in the consultation.',
+  handler: c.stopRecording,
+});
+
+/** Mounted in app.ts with a raw body parser (LiveKit signs the exact bytes). */
+export const livekitWebhook = c.livekitWebhook;
 
 // Patient records (always with a recorded, lawful basis).
 defineRoute(clinicalRouter, M, {

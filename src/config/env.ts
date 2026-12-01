@@ -49,6 +49,14 @@ const schema = z.object({
   LIVEKIT_URL: z.string().default(''),
   LIVEKIT_API_KEY: z.string().default(''),
   LIVEKIT_API_SECRET: z.string().default(''),
+  // Call recording (opt-in, both people must agree). LiveKit writes the recording to this S3-compatible bucket;
+  // SmartDoc then moves it into its own encrypted storage and deletes the bucket copy. Empty = recording off.
+  RECORDING_S3_BUCKET: z.string().default(''),
+  RECORDING_S3_REGION: z.string().default('auto'),
+  /** For S3-compatible services (Cloudflare R2, DigitalOcean Spaces, MinIO). Empty = AWS S3. */
+  RECORDING_S3_ENDPOINT: z.string().default(''),
+  RECORDING_S3_ACCESS_KEY: z.string().default(''),
+  RECORDING_S3_SECRET: z.string().default(''),
 
   PAYSTACK_SECRET_KEY: z.string().default(''),
   DEFAULT_CONSULTATION_FEE_KOBO: z.coerce.number().int().positive().default(500000),

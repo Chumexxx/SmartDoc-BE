@@ -486,6 +486,7 @@ model Attachment {
   createdAt   DateTime   @default(now())
   message     Message?   @relation("MessageAttachment")
   speechFor   Message?   @relation("MessageSpeech")
+  callRecording Call?    @relation("CallRecording")
   supportMessageId String?         @db.Uuid
   supportMessage   SupportMessage? @relation(fields: [supportMessageId], references: [id], onDelete: Cascade)
 }
@@ -561,6 +562,27 @@ model Call {
   startedAt   DateTime  @default(now())
   answeredAt  DateTime?
   endedAt     DateTime?
+
+  // Recording: only with both people's agreement (see calls.service.ts)
+  recordingStatus        CallRecordingStatus @default(OFF)
+  recordingRequestedById String?             @db.Uuid
+  patientConsentAt       DateTime?
+  doctorConsentAt        DateTime?
+  recordingEgressId      String?             @unique
+  recordingStartedAt     DateTime?
+  recordingEndedAt       DateTime?
+  recordingAttachmentId  String?             @unique @db.Uuid
+  recording              Attachment?         @relation("CallRecording", fields: [recordingAttachmentId], references: [id], onDelete: SetNull)
+}
+
+enum CallRecordingStatus {
+  OFF // never asked
+  REQUESTED // one person asked; waiting for the other to agree
+  DECLINED // the other person said no
+  RECORDING
+  PROCESSING // stopped; the file is being saved
+  SAVED
+  FAILED
 }
 
 // ───────────────────────────── Prescriptions, appointments, payments ─────────────────────────────

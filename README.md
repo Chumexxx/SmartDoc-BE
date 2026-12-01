@@ -23,6 +23,7 @@ This repository is the backend. It is one of three:
 - [How a consultation flows](#how-a-consultation-flows)
 - [Who can see a patient's record](#who-can-see-a-patients-record)
 - [Admin console and analytics](#admin-console-and-analytics)
+- [Recording calls](#recording-calls)
 - [Talking to the AI by voice](#talking-to-the-ai-by-voice)
 - [Logging and error reporting](#logging-and-error-reporting)
 - [Audit trail](#audit-trail)
@@ -81,6 +82,7 @@ Every variable is documented in [`.env.example`](.env.example). The app runs wit
 | `ANTHROPIC_API_KEY` | A built-in mock assistant with the same contract (it triages "chest pain" as RED, and so on) |
 | `PAYSTACK_SECRET_KEY` | A development-only "complete payment" link |
 | `LIVEKIT_*` | Call endpoints return 503 |
+| `RECORDING_S3_*` | Calls can't be recorded (the apps hide the Record button) |
 | `SMTP_HOST` | Emails, including one-time codes, are printed to the console |
 | `SMS_PROVIDER=console` | SMS alerts are printed to the console |
 | `STT_PROVIDER` / `TTS_PROVIDER` / `SPITCH_API_KEY` | Voice notes are kept for doctors but not transcribed, and replies are read by the device's own voice. See [Talking to the AI by voice](#talking-to-the-ai-by-voice) |
@@ -185,6 +187,18 @@ Everything under `/api/v1/admin/*` requires the `ADMIN` or `SUPER_ADMIN` role, t
 | `export?table=` | Any table as CSV. Exports are audited, and cells are protected against spreadsheet formula injection |
 
 Sections are cached for 60 seconds. They return aggregates only; no patient can be identified from them.
+
+## Recording calls
+
+Calls are recorded only when **both** people agree, during the call:
+
+1. Either the doctor or the patient taps **Record call** (`POST /clinical/calls/:id/recording`). Asking counts as their consent.
+2. The other person sees "Record this call?" and chooses **Allow recording** or **Don't record** (`POST …/recording/respond`). Nothing is recorded before that. Both consents are stored with their time.
+3. A notice in the chat says the call is being recorded, and a red "Recording" indicator shows in the call. Either person can stop it (`POST …/recording/stop`); ending the call stops it too.
+4. LiveKit records the room (audio only for voice calls) as MP4 to an S3-compatible bucket. When it finishes, LiveKit calls the webhook (`POST /api/v1/calls/livekit/webhook`, signature checked). SmartDoc downloads the file, stores it encrypted like all other media, posts it in the consultation, and deletes the bucket copy.
+5. The recording is consultation media: the patient, their doctor and hospitals with the patient's consent can play it, through short-lived signed links, and every playback is audited. Requests, consents, declines, starts, stops and saves are all in the audit trail.
+
+**Setup:** set `RECORDING_S3_BUCKET`, `RECORDING_S3_ACCESS_KEY`, `RECORDING_S3_SECRET` (plus `RECORDING_S3_REGION`, and `RECORDING_S3_ENDPOINT` for R2, Spaces or MinIO), and in the LiveKit project add a webhook pointing at `{API_PUBLIC_URL}/api/v1/calls/livekit/webhook`. Recordings are downloaded into memory before encryption, so very long video calls need a server with enough memory.
 
 ## Talking to the AI by voice
 

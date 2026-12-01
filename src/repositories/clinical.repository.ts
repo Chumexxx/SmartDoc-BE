@@ -45,6 +45,8 @@ export const clinicalRepository = {
   callWithEncounter: (id: string) => prisma.call.findUnique({ where: { id }, include: { encounter: true } }),
   markCallAnswered: (id: string) => prisma.call.update({ where: { id }, data: { answeredAt: new Date() } }),
   markCallEnded: (id: string) => prisma.call.update({ where: { id }, data: { endedAt: new Date() } }),
+  updateCall: (id: string, data: Prisma.CallUncheckedUpdateInput) => prisma.call.update({ where: { id }, data }),
+  callByRecording: (recordingEgressId: string) => prisma.call.findUnique({ where: { recordingEgressId }, include: { encounter: true } }),
 
   /** Patients reachable through any of the given routes (each one is a lawful basis; see policies). */
   patientsReachable: (filter: Prisma.UserWhereInput, consentHospitals: string[]) =>

@@ -61,7 +61,15 @@ export const toPrescriptionDto = (r: Prisma.PrescriptionGetPayload<{ include: ty
   items: r.items.map((i) => ({ id: i.id, drugName: i.drugName, strength: i.strength, dose: i.dose, route: i.route, frequency: i.frequency, durationDays: i.durationDays, instructions: i.instructions })),
 });
 
-export const callTokenDto = z.object({ callId: z.string(), roomName: z.string(), type: z.enum(['AUDIO', 'VIDEO']), url: z.string(), token: z.string() });
+export const recordingStateDto = z.object({
+  callId: z.string(),
+  /** Whether this server can record calls at all. */
+  available: z.boolean(),
+  status: z.enum(['OFF', 'REQUESTED', 'DECLINED', 'RECORDING', 'PROCESSING', 'SAVED', 'FAILED']),
+  /** Who asked to record (their asking is their consent); the other person must agree. */
+  requestedById: z.string().nullable(),
+});
+export const callTokenDto = z.object({ callId: z.string(), roomName: z.string(), type: z.enum(['AUDIO', 'VIDEO']), url: z.string(), token: z.string(), recording: recordingStateDto });
 export const basisEnum = z.enum(['SELF', 'TREATING_DOCTOR', 'CARE_TEAM', 'PENDING_CASE', 'HOSPITAL_CONSENT']);
 
 // ─── Contracts ─────────────────────────────────────────────────────────────
@@ -79,6 +87,9 @@ export const revokePrescription = { params: idParam, response: ok };
 export const startCall = { params: idParam, body: z.object({ type: z.enum(['AUDIO', 'VIDEO']) }).strict(), response: callTokenDto };
 export const joinCall = { params: idParam, response: callTokenDto };
 export const endCall = { params: idParam, response: ok };
+export const requestRecording = { params: idParam, response: recordingStateDto };
+export const respondToRecording = { params: idParam, body: z.object({ agree: z.boolean() }).strict(), response: recordingStateDto };
+export const stopRecording = { params: idParam, response: recordingStateDto };
 export const myPatients = {
   query: z.object({ q: z.string().trim().max(100).optional() }),
   response: z.array(

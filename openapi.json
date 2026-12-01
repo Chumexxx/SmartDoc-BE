@@ -10380,6 +10380,41 @@
                     },
                     "token": {
                       "type": "string"
+                    },
+                    "recording": {
+                      "type": "object",
+                      "properties": {
+                        "callId": {
+                          "type": "string"
+                        },
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "OFF",
+                            "REQUESTED",
+                            "DECLINED",
+                            "RECORDING",
+                            "PROCESSING",
+                            "SAVED",
+                            "FAILED"
+                          ]
+                        },
+                        "requestedById": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "callId",
+                        "available",
+                        "status",
+                        "requestedById"
+                      ]
                     }
                   },
                   "required": [
@@ -10387,7 +10422,8 @@
                     "roomName",
                     "type",
                     "url",
-                    "token"
+                    "token",
+                    "recording"
                   ]
                 }
               }
@@ -10453,6 +10489,41 @@
                     },
                     "token": {
                       "type": "string"
+                    },
+                    "recording": {
+                      "type": "object",
+                      "properties": {
+                        "callId": {
+                          "type": "string"
+                        },
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "OFF",
+                            "REQUESTED",
+                            "DECLINED",
+                            "RECORDING",
+                            "PROCESSING",
+                            "SAVED",
+                            "FAILED"
+                          ]
+                        },
+                        "requestedById": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "callId",
+                        "available",
+                        "status",
+                        "requestedById"
+                      ]
                     }
                   },
                   "required": [
@@ -10460,7 +10531,8 @@
                     "roomName",
                     "type",
                     "url",
-                    "token"
+                    "token",
+                    "recording"
                   ]
                 }
               }
@@ -10517,6 +10589,255 @@
                   },
                   "required": [
                     "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/calls/{id}/recording": {
+      "post": {
+        "summary": "Ask to record the call (counts as your consent). Recording starts only when the other person agrees. 503 RECORDING_UNAVAILABLE when not set up.",
+        "tags": [
+          "Calls"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "callId": {
+                      "type": "string"
+                    },
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "OFF",
+                        "REQUESTED",
+                        "DECLINED",
+                        "RECORDING",
+                        "PROCESSING",
+                        "SAVED",
+                        "FAILED"
+                      ]
+                    },
+                    "requestedById": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "callId",
+                    "available",
+                    "status",
+                    "requestedById"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/calls/{id}/recording/respond": {
+      "post": {
+        "summary": "Agree to (starts recording) or decline the other person’s request to record",
+        "tags": [
+          "Calls"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "agree": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "agree"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "callId": {
+                      "type": "string"
+                    },
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "OFF",
+                        "REQUESTED",
+                        "DECLINED",
+                        "RECORDING",
+                        "PROCESSING",
+                        "SAVED",
+                        "FAILED"
+                      ]
+                    },
+                    "requestedById": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "callId",
+                    "available",
+                    "status",
+                    "requestedById"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/calls/{id}/recording/stop": {
+      "post": {
+        "summary": "Stop recording. The recording is saved, encrypted, in the consultation.",
+        "tags": [
+          "Calls"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "callId": {
+                      "type": "string"
+                    },
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "OFF",
+                        "REQUESTED",
+                        "DECLINED",
+                        "RECORDING",
+                        "PROCESSING",
+                        "SAVED",
+                        "FAILED"
+                      ]
+                    },
+                    "requestedById": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "callId",
+                    "available",
+                    "status",
+                    "requestedById"
                   ]
                 }
               }

@@ -11,6 +11,7 @@ import { errorHandler, notFoundHandler } from './errors/error-handler.js';
 import { registry } from './routes/define-route.js';
 import { apiRouter } from './routes/index.js';
 import { paystackWebhook } from './routes/payments.routes.js';
+import { livekitWebhook } from './routes/clinical.routes.js';
 
 export function buildOpenApiDocument() {
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
@@ -63,6 +64,8 @@ export function createApp() {
 
   // The payment webhook must see the raw body to verify Paystack's signature, so it is mounted before JSON parsing.
   app.post('/api/v1/payments/paystack/webhook', express.raw({ type: 'application/json', limit: '1mb' }), paystackWebhook);
+  // LiveKit sends application/webhook+json, signed with the API secret: recordings finishing.
+  app.post('/api/v1/calls/livekit/webhook', express.raw({ type: '*/*', limit: '1mb' }), livekitWebhook);
 
   app.use(express.json({ limit: '200kb' }));
   app.use(cookieParser());
