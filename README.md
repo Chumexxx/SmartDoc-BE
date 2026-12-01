@@ -283,3 +283,8 @@ These need people, not code:
 - **Speech-to-text.** Voice notes are stored and played back but not yet transcribed. Plug a provider that handles Nigerian languages into `src/integrations/stt.client.ts`.
 - **Several API instances** need a shared store for the rate limiter, which is in memory today.
 - **Dependencies.** The remaining `npm audit` items come from Prisma 6 CLI tooling, which isn't used at request time. `xlsx` (used only to read uploaded staff rosters) has known advisories: consider SheetJS's own distribution or CSV-only uploads.
+
+## Contributors
+
+- (https://github.com/Chumexxx) (obasyemeka@gmail.com) - Backend Developer
+- (https://github.com/hanklikesmatcha) (hank.likes.matcha@gmail.com) - AI Developer
