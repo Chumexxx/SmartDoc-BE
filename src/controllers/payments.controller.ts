@@ -1,34 +1,21 @@
 import type { Request, Response } from 'express';
-import type { CtxOf, ResOf } from '../routes/define-route.js';
-import { paystack } from '../integrations/paystack.js';
-import { audit } from '../services/audit.service.js';
-import { paymentsService } from '../services/payments.service.js';
+import type { CtxOf } from '../routes/define-route.js';
+import { paymentsService as svc } from '../services/payments.service.js';
 import type { checkPayment, startPayment } from '../dtos/payments.dto.js';
 
 export const paymentsController = {
-  async start({ auth, params, body, req }: CtxOf<typeof startPayment>): Promise<ResOf<typeof startPayment>> {
-    const r = await paymentsService.start(auth.userId, params.id, body.callbackUrl);
-    await audit(req, { action: 'payment.initialize', resourceType: 'payment', resourceId: r.reference, patientId: auth.userId });
-    return r;
-  },
+  start: ({ auth, meta, params, body }: CtxOf<typeof startPayment>) => svc.start(meta, auth.userId, params.id, body.callbackUrl),
+  check: ({ auth, params }: CtxOf<typeof checkPayment>) => svc.checkStatus(auth.userId, params.reference),
 
-  async check({ auth, params }: CtxOf<typeof checkPayment>): Promise<ResOf<typeof checkPayment>> {
-    const p = await paymentsService.check(auth.userId, params.reference);
-    return { reference: p.reference, status: p.status, amountKobo: p.amountKobo, authorizationUrl: null };
-  },
-
+  /** Development only: the local stand-in for Paystack's hosted page. */
   async devComplete(req: Request, res: Response) {
-    await paymentsService.devComplete(String(req.params.reference));
+    await svc.devComplete(String(req.params.reference));
     res.type('html').send('<p style="font-family:sans-serif">Test payment complete. You can close this tab and return to SmartDoc.</p>');
   },
 
-  /** Paystack webhook (raw body). Answer 200 quickly once verified so Paystack doesn't retry. */
+  /** Paystack webhook (raw body). Answer quickly so Paystack doesn't retry. */
   async webhook(req: Request, res: Response) {
-    if (!paystack.validSignature(req.headers['x-paystack-signature'], req.body)) {
-      res.status(401).end();
-      return;
-    }
-    await paymentsService.handleWebhook(req.body as Buffer);
-    res.status(200).end();
+    const accepted = await svc.receiveWebhook(req.headers['x-paystack-signature'], req.body as Buffer);
+    res.status(accepted ? 200 : 401).end();
   },
 };

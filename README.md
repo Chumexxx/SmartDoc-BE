@@ -117,12 +117,12 @@ There are five platform roles. Inside a hospital, a membership role decides what
 
 Two-step verification (TOTP, with one-time recovery codes) is optional for everyone and recommended for doctors, hospitals and admins. `MFA_REQUIRED_ROLES` makes it mandatory for chosen roles.
 
-Permissions per role live in [`src/auth/permissions.ts`](src/auth/permissions.ts). For how hospitals, doctors and patients relate, see [docs/DATA_MODEL.md](docs/DATA_MODEL.md).
+Permissions per role live in [`src/security/permissions.ts`](src/security/permissions.ts). For how hospitals, doctors and patients relate, see [docs/DATA_MODEL.md](docs/DATA_MODEL.md).
 
 ## How a consultation flows
 
 1. **Intake.** The patient opens a consultation (`POST /encounters`) and chats. Voice notes, photos and short videos go through `/attachments`.
-2. **Red-flag screen first.** Every patient message runs through a deterministic screen in all five languages ([`src/modules/triage/redFlags.ts`](src/modules/triage/redFlags.ts)). It looks for chest pain, stroke signs, heavy bleeding, seizures, suicidal intent, and danger signs in pregnancy and children. A RED match immediately:
+2. **Red-flag screen first.** Every patient message runs through a deterministic screen in all five languages ([`src/rules/red-flags.rules.ts`](src/rules/red-flags.rules.ts)). It looks for chest pain, stroke signs, heavy bleeding, seizures, suicidal intent, and danger signs in pregnancy and children. A RED match immediately:
    - shows emergency instructions (call 112, go to the nearest emergency department),
    - creates a handoff,
    - pages on-duty doctors by push and SMS.
@@ -137,7 +137,7 @@ Permissions per role live in [`src/auth/permissions.ts`](src/auth/permissions.ts
 
 ## Who can see a patient's record
 
-Every record view is checked in [`src/auth/policies.ts`](src/auth/policies.ts), recorded in the audit trail, and visible to the patient (`GET /me/access-log`). Access has a recorded *basis*:
+Every record view is checked in [`src/security/policies.ts`](src/security/policies.ts), recorded in the audit trail, and visible to the patient (`GET /me/access-log`). Access has a recorded *basis*:
 
 | Basis | Who | For how long |
 |---|---|---|
@@ -160,7 +160,7 @@ Everything under `/api/v1/admin/*` requires the `ADMIN` or `SUPER_ADMIN` role, t
 
 **Needs-attention queue** (`GET /admin/attention`)
 - Lists pending hospitals, doctor licences, cases waiting past their triage target, and recent failed payments, oldest first.
-- Each item has an ageing badge (*on time* / *due soon* / *overdue*) against the targets in [`src/modules/analytics/sla.ts`](src/modules/analytics/sla.ts). That file is the single source for every threshold.
+- Each item has an ageing badge (*on time* / *due soon* / *overdue*) against the targets in [`src/models/sla.model.ts`](src/models/sla.model.ts). That file is the single source for every threshold.
 
 **Analytics** (`GET /admin/analytics/*`). One period engine drives every section, so the screens always agree:
 
@@ -190,7 +190,7 @@ Sections are cached for 60 seconds. They return aggregates only; no patient can 
 
 ## Security model
 
-- **Access control.** Each role maps to permissions. Every route declares what it needs through `defineRoute` ([`src/lib/route.ts`](src/lib/route.ts)), and authentication is required unless a route is explicitly marked `public`.
+- **Access control.** Each role maps to permissions. Every route declares what it needs through `defineRoute` ([`src/routes/define-route.ts`](src/routes/define-route.ts)), and authentication is required unless a route is explicitly marked `public`.
 - **Validation.** zod validates every input with strict DTOs, so clients can't set fields they shouldn't. For example, nobody can change their own role.
 - **Two-step verification:** authenticator codes are single-use; ten one-time recovery codes (keyed hashes); changing the authenticator, new recovery codes and turning it off all need the password plus a code, and each sends a security email; five wrong codes lock the account for 15 minutes.
 - **Sessions:**
@@ -207,43 +207,41 @@ Sections are cached for 60 seconds. They return aggregates only; no patient can 
 
 ## Project layout
 
-Each feature module is split into the same layers, and dependencies only point down:
+The code is organised by layer, and a request always flows the same way:
 
 ```
-routes  →  controller  →  service  →  repository  →  Prisma
-             (dto contracts and model types are shared by all layers)
+routes  ->  controllers  ->  services  ->  repositories  ->  Prisma
+(table)     (one call)       (rules, audit,    (all queries)
+                              DTO mapping)
 ```
 
 ```
 prisma/
-  schema.prisma            data model
-  migrations/              SQL migrations (audit trigger, hash chain, full-text search, ...)
+  schema.prisma          data model
+  migrations/            SQL migrations (audit trigger, hash chain, full-text search, ...)
 src/
-  app.ts, server.ts        Express app and HTTP / Socket.IO server
-  config/env.ts            typed, validated environment
-  core/
-    database/              Prisma client
-    errors/                AppError and the single error-handler middleware
-    http/                  defineRoute (auth, MFA, permissions, validation, OpenAPI), rate limits, CSV
-    logging/ security/     pino logger; encryption, hashing, tokens
-    access/                permissions per role; record-level policies and their repository
-  middleware/              authentication
-  integrations/            email, SMS, LiveKit, Paystack, Expo push
-  jobs/ realtime/          scheduled jobs; Socket.IO
-  modules/<feature>/
-    <feature>.routes.ts      route table only
-    <feature>.controller.ts  HTTP: request → service → audit → response
-    <feature>.service.ts     business rules
-    <feature>.repository.ts  all database access
-    <feature>.dto.ts         request/response schemas ("contracts") and mappers
-    <feature>.model.ts       domain types and constants
-  scripts/                 seed, super admin, OpenAPI writer
-tests/                     Vitest + supertest suites
-docs/ARCHITECTURE.md       the layers, shared code, every module, conventions
-docs/DATA_MODEL.md         entities, relationships and who can see what
+  app.ts, server.ts      Express app; HTTP and Socket.IO server
+  routes/                one route table per area, mounted in routes/index.ts; define-route.ts (auth, MFA, permissions, validation, OpenAPI)
+  controllers/           one line per endpoint: request -> service
+  services/              business rules, audit trail, response mapping
+  repositories/          every database query
+  dtos/                  request/response schemas (contracts) and row -> response mappers
+  models/                domain types and constants (triage, SLAs, support, request context)
+  rules/                 pure business rules (red-flag screening, support priority and redaction)
+  middleware/            authentication and permission guards, rate limits
+  errors/                AppError and the error handler
+  security/              roles and permissions, record-level policies, encryption
+  integrations/          email, SMS, push, LiveKit, Paystack, LLM, speech-to-text, file storage
+  config/                environment, support settings, AI prompts
+  database/              Prisma client, seed content
+  jobs/                  background jobs (handoff and support escalation)
+  realtime/              Socket.IO
+  utils/                 logger, CSV, date ranges and metrics, HTTP response helpers
+  scripts/               seed, super admin, OpenAPI writer
+tests/                   Vitest + supertest suites
+docs/ARCHITECTURE.md     what each folder holds and the conventions
+docs/DATA_MODEL.md       entities, relationships and who can see what
 ```
-
-Modules: `auth`, `users`, `patients`, `notifications`, `encounters`, `ai`, `triage`, `handoffs`, `clinical`, `hospitals`, `doctors`, `appointments`, `payments`, `files`, `audit`, `admin`, `analytics`, `support`, `help`. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for what each one covers.
 
 ## API documentation and typed clients
 
@@ -280,8 +278,8 @@ The test database is migrated automatically before each run.
 
 These need people, not code:
 
-- **Clinical review** of [`src/modules/ai/prompt.ts`](src/modules/ai/prompt.ts) and the red-flag rules by Nigerian clinicians.
+- **Clinical review** of [`src/config/ai-prompts.ts`](src/config/ai-prompts.ts) and the red-flag rules by Nigerian clinicians.
 - **Native-speaker review** of every Yorùbá, Hausa, Igbo and Pidgin phrase (search the code for `⚠️`).
-- **Speech-to-text.** Voice notes are stored and played back but not yet transcribed. Plug a provider that handles Nigerian languages into `src/modules/ai/stt.ts`.
+- **Speech-to-text.** Voice notes are stored and played back but not yet transcribed. Plug a provider that handles Nigerian languages into `src/integrations/stt.client.ts`.
 - **Several API instances** need a shared store for the rate limiter, which is in memory today.
 - **Dependencies.** The remaining `npm audit` items come from Prisma 6 CLI tooling, which isn't used at request time. `xlsx` (used only to read uploaded staff rosters) has known advisories: consider SheetJS's own distribution or CSV-only uploads.

@@ -7,6 +7,10 @@ import { renderTemplate } from '../rules/support.rules.js';
 import { supportRepository as repo } from '../repositories/support.repository.js';
 import { isOpen, OPEN_STATUSES, type QueueTicket } from '../models/support.model.js';
 import { addSupportMessage, staffSla, supportContextFor, systemNote, tellRequester } from './support.service.js';
+import type { RequestMeta } from '../models/request.model.js';
+import type { BodyOf } from '../models/contract.model.js';
+import { toCannedDto, type deskBulk, type deskReply, type deskUpdate } from '../dtos/support.dto.js';
+import { audit } from './audit.service.js';
 
 export const QUEUE_VIEWS = ['mine', 'unassigned', 'open', 'urgent', 'breached', 'waiting', 'resolved', 'all'] as const;
 export type QueueView = (typeof QUEUE_VIEWS)[number];
@@ -152,7 +156,7 @@ export const supportDeskService = {
   },
 
   /** Reply to the requester (in-app + email, without the text). Default next status: waiting on the requester. */
-  async reply(t: SupportTicket, staffId: string, body: string, opts: { status?: SupportStatus; attachmentIds?: string[]; cannedReplyId?: string }) {
+  async postReply(t: SupportTicket, staffId: string, body: string, opts: { status?: SupportStatus; attachmentIds?: string[]; cannedReplyId?: string }) {
     if (t.mergedIntoId) throw conflict('This ticket was merged. Reply on the surviving ticket.');
     await addSupportMessage(t.id, 'STAFF', staffId, body, opts.attachmentIds);
     const status = opts.status ?? 'WAITING_ON_USER';
@@ -169,7 +173,7 @@ export const supportDeskService = {
     return updated;
   },
 
-  async update(t: SupportTicket, patch: { status?: SupportStatus; priority?: SupportPriority; category?: SupportCategory; assignedToId?: string | null }) {
+  async applyUpdate(t: SupportTicket, patch: { status?: SupportStatus; priority?: SupportPriority; category?: SupportCategory; assignedToId?: string | null }) {
     if (patch.assignedToId) {
       const a = await repo.user(patch.assignedToId);
       if (!a || a.status !== 'ACTIVE' || (a.role !== 'ADMIN' && a.role !== 'SUPER_ADMIN')) throw badRequest('Assign to an active SmartDoc administrator');
@@ -198,10 +202,10 @@ export const supportDeskService = {
     return updated;
   },
 
-  addNote: (ticketId: string, authorId: string, body: string) => repo.addNote(ticketId, authorId, body),
+  saveNote: (ticketId: string, authorId: string, body: string) => repo.addNote(ticketId, authorId, body),
 
   /** Fold a duplicate into another open ticket from the same requester: messages and notes move; the duplicate closes. */
-  async merge(duplicateId: string, intoReference: string, staffId: string) {
+  async mergeTickets(duplicateId: string, intoReference: string, staffId: string) {
     const [dup, into] = await Promise.all([repo.findById(duplicateId), repo.findByReference(intoReference)]);
     if (!into) throw notFound(`Ticket ${intoReference}`);
     if (!dup) throw notFound('Ticket');
@@ -215,7 +219,7 @@ export const supportDeskService = {
     return { survivor: into, messagesMoved: moved.count };
   },
 
-  async bulk(input: { ticketIds: string[]; action: 'assign' | 'unassign' | 'close' | 'resolve' | 'priority'; assignedToId?: string; priority?: SupportPriority }) {
+  async bulkUpdate(input: { ticketIds: string[]; action: 'assign' | 'unassign' | 'close' | 'resolve' | 'priority'; assignedToId?: string; priority?: SupportPriority }) {
     if (input.action === 'assign' && !input.assignedToId) throw badRequest('Choose who to assign to');
     if (input.action === 'priority' && !input.priority) throw badRequest('Choose a priority');
     const rows = await repo.findMany(input.ticketIds);
@@ -230,7 +234,7 @@ export const supportDeskService = {
         skipped.push({ id: t.id, reason: 'already_closed' });
         continue;
       }
-      await supportDeskService.update(
+      await supportDeskService.applyUpdate(
         t,
         input.action === 'assign' ? { assignedToId: input.assignedToId! } : input.action === 'unassign' ? { assignedToId: null } : input.action === 'priority' ? { priority: input.priority! } : { status: input.action === 'close' ? 'CLOSED' : 'RESOLVED' },
       );
@@ -246,7 +250,7 @@ export const supportDeskService = {
   },
 
   // Saved replies
-  cannedReplies: (filter: { category?: SupportCategory; q?: string }) => repo.cannedReplies(filter),
+  cannedReplies: async (filter: { category?: SupportCategory; q?: string }) => ({ placeholders: ['first_name', 'reference', 'agent_name'], items: (await repo.cannedReplies(filter)).map(toCannedDto) }),
   createCanned: (createdById: string, input: { title: string; body: string; category?: SupportCategory | null }) => repo.createCanned({ title: input.title, body: input.body, category: input.category ?? null, createdById }),
   updateCanned: (id: string, input: Prisma.SupportCannedReplyUpdateInput) => repo.updateCanned(id, input).catch(() => { throw notFound('Saved reply'); }),
   deleteCanned: (id: string) => repo.deleteCanned(id),
@@ -254,5 +258,64 @@ export const supportDeskService = {
     const [c, t, me] = await Promise.all([repo.liveCanned(id), repo.ticketWithRequester(ticketId), repo.userOrThrow(agentId)]);
     if (!c || !t) throw notFound('Saved reply or ticket');
     return { id: c.id, title: c.title, body: renderTemplate(c.body, { first_name: t.user?.firstName ?? t.contactName?.split(' ')[0], reference: t.reference, agent_name: me.firstName }) };
+  },
+
+  // ─── Use cases (what the desk routes call). Audited with ids only, never message or note text. ───
+
+  async ticket(meta: RequestMeta, id: string) {
+    await this.load(id);
+    await audit(meta, { action: 'admin.support.view', resourceType: 'support_ticket', resourceId: id });
+    return this.detail(id);
+  },
+
+  async reply(meta: RequestMeta, staffId: string, id: string, input: BodyOf<typeof deskReply>) {
+    const t = await this.load(id);
+    await this.postReply(t, staffId, input.body, input);
+    await audit(meta, { action: 'admin.support.reply', resourceType: 'support_ticket', resourceId: t.id, metadata: { status: input.status ?? 'WAITING_ON_USER', canned: !!input.cannedReplyId } });
+    return this.detail(t.id);
+  },
+
+  async update(meta: RequestMeta, id: string, patch: BodyOf<typeof deskUpdate>) {
+    const t = await this.load(id);
+    await this.applyUpdate(t, patch);
+    await audit(meta, { action: 'admin.support.update', resourceType: 'support_ticket', resourceId: t.id, metadata: { ...patch, from: { status: t.status, priority: t.priority, category: t.category, assignedToId: t.assignedToId } } });
+    return this.detail(t.id);
+  },
+
+  async note(meta: RequestMeta, authorId: string, id: string, body: string) {
+    const t = await this.load(id);
+    const n = await this.saveNote(t.id, authorId, body);
+    await audit(meta, { action: 'admin.support.note', resourceType: 'support_ticket', resourceId: t.id, metadata: { noteId: n.id } });
+    return this.detail(t.id);
+  },
+
+  async merge(meta: RequestMeta, staffId: string, id: string, intoReference: string) {
+    const r = await this.mergeTickets(id, intoReference, staffId);
+    await audit(meta, { action: 'admin.support.merge', resourceType: 'support_ticket', resourceId: id, metadata: { into: r.survivor.id, messagesMoved: r.messagesMoved } });
+    return { survivorId: r.survivor.id, messagesMoved: r.messagesMoved };
+  },
+
+  async bulk(meta: RequestMeta, input: BodyOf<typeof deskBulk>) {
+    const r = await this.bulkUpdate(input);
+    await audit(meta, { action: 'admin.support.bulk', resourceType: 'support_ticket', metadata: { action: input.action, updated: r.updated, skipped: r.skipped.length } });
+    return r;
+  },
+
+  async cannedCreate(meta: RequestMeta, createdById: string, input: { title: string; body: string; category?: SupportCategory | null }) {
+    const c = await this.createCanned(createdById, input);
+    await audit(meta, { action: 'admin.support.canned.create', resourceType: 'support_canned_reply', resourceId: c.id });
+    return toCannedDto(c);
+  },
+
+  async cannedUpdate(meta: RequestMeta, id: string, input: Prisma.SupportCannedReplyUpdateInput) {
+    const c = await this.updateCanned(id, input);
+    await audit(meta, { action: 'admin.support.canned.update', resourceType: 'support_canned_reply', resourceId: c.id });
+    return toCannedDto(c);
+  },
+
+  async cannedDelete(meta: RequestMeta, id: string) {
+    await this.deleteCanned(id);
+    await audit(meta, { action: 'admin.support.canned.delete', resourceType: 'support_canned_reply', resourceId: id });
+    return { ok: true as const };
   },
 };

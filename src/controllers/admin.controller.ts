@@ -1,135 +1,36 @@
-import type { CtxOf, ResOf } from '../routes/define-route.js';
-import { audit } from '../services/audit.service.js';
+import type { CtxOf } from '../routes/define-route.js';
 import { adminService as svc } from '../services/admin.service.js';
-import {
-  toAdminUserDto,
-  toNoteDto,
-  type addUserNote,
-  type closeHospitalByAdmin,
-  type deleteUser,
-  type demoteUser,
-  type listHospitals,
-  type pendingDoctors,
-  type promoteUser,
-  type resetUserMfa,
-  type searchUsers,
-  type setUserStatus,
-  type signOutUser,
-  type statsContract,
-  type userDetail,
-  type verifyDoctorLicence,
-  type verifyHospital,
+import type {
+  addUserNote,
+  closeHospitalByAdmin,
+  deleteUser,
+  demoteUser,
+  listHospitals,
+  promoteUser,
+  resetUserMfa,
+  searchUsers,
+  setUserStatus,
+  signOutUser,
+  userDetail,
+  verifyDoctorLicence,
+  verifyHospital,
 } from '../dtos/admin.dto.js';
 
-/** HTTP layer for the platform admin console. Every action carries a reason, recorded in the audit trail. */
+/** Platform admin console: hands each request to the admin service. */
 export const adminController = {
-  stats: (): Promise<ResOf<typeof statsContract>> => svc.stats(),
-
-  async searchUsers({ query }: CtxOf<typeof searchUsers>): Promise<ResOf<typeof searchUsers>> {
-    const [items, total] = await svc.searchUsers(query);
-    return { total, items: items.map(toAdminUserDto) };
-  },
-
-  async setStatus({ auth, params, body, req }: CtxOf<typeof setUserStatus>): Promise<ResOf<typeof setUserStatus>> {
-    await svc.setStatus(auth, params.id, body.status);
-    await audit(req, { action: `admin.user.${body.status.toLowerCase()}`, resourceType: 'user', resourceId: params.id, metadata: { reason: body.reason } });
-    return { ok: true };
-  },
-
-  async resetMfa({ auth, params, body, req }: CtxOf<typeof resetUserMfa>): Promise<ResOf<typeof resetUserMfa>> {
-    await svc.resetMfa(auth, params.id);
-    await audit(req, { action: 'admin.user.reset_mfa', resourceType: 'user', resourceId: params.id, metadata: { reason: body.reason } });
-    return { ok: true };
-  },
-
-  async deleteUser({ auth, params, body, req }: CtxOf<typeof deleteUser>): Promise<ResOf<typeof deleteUser>> {
-    const { user, result } = await svc.deleteUser(auth, params.id, body.closeHospitals);
-    await audit(req, { action: 'admin.user.delete', resourceType: 'user', resourceId: user.id, metadata: { reason: body.reason, previousRole: user.role, ...result } });
-    return { ok: true };
-  },
-
-  async promote({ auth, params, body, req }: CtxOf<typeof promoteUser>): Promise<ResOf<typeof promoteUser>> {
-    const user = await svc.promote(auth, params.id);
-    await audit(req, { action: 'admin.user.promote', resourceType: 'user', resourceId: user.id, metadata: { reason: body.reason, fromRole: user.role } });
-    return { ok: true };
-  },
-
-  async demote({ auth, params, body, req }: CtxOf<typeof demoteUser>): Promise<ResOf<typeof demoteUser>> {
-    const restored = await svc.demote(auth, params.id);
-    await audit(req, { action: 'admin.user.demote', resourceType: 'user', resourceId: params.id, metadata: { reason: body.reason, toRole: restored } });
-    return { ok: true };
-  },
-
-  async userDetail({ params, req }: CtxOf<typeof userDetail>): Promise<ResOf<typeof userDetail>> {
-    const { u, asPatient, asDoctor, rx, payments, sessions, activity, notes } = await svc.userDetail(params.id);
-    await audit(req, { action: 'admin.user.view', resourceType: 'user', resourceId: u.id });
-    return {
-      ...toAdminUserDto(u),
-      phone: u.phone,
-      emailVerified: !!u.emailVerifiedAt,
-      doctor: u.doctorProfile
-        ? { mdcnLicenseNumber: u.doctorProfile.mdcnLicenseNumber, specialty: u.doctorProfile.specialty, verificationStatus: u.doctorProfile.verificationStatus, onDuty: u.doctorProfile.onDuty }
-        : null,
-      memberships: u.memberships.map((m) => ({ hospitalId: m.hospitalId, hospital: m.hospital.name, role: m.role, active: m.active })),
-      counts: { consultationsAsPatient: asPatient, consultationsAsDoctor: asDoctor, prescriptionsIssued: rx, payments },
-      sessions: sessions.map((s) => ({ id: s.id, userAgent: s.userAgent, ip: s.ip, startedAt: s.createdAt.toISOString(), expiresAt: s.expiresAt.toISOString() })),
-      recentActivity: activity.map((a) => ({ id: a.id.toString(), action: a.action, resourceType: a.resourceType, ip: a.ip, at: a.createdAt.toISOString() })),
-      notes: notes.map(toNoteDto),
-    };
-  },
-
-  async addNote({ auth, params, body, req }: CtxOf<typeof addUserNote>): Promise<ResOf<typeof addUserNote>> {
-    const note = await svc.addNote(auth.userId, params.id, body.body);
-    await audit(req, { action: 'admin.user.note', resourceType: 'user', resourceId: params.id, metadata: { noteId: note.id } });
-    return toNoteDto(note);
-  },
-
-  async signOut({ auth, params, body, req }: CtxOf<typeof signOutUser>): Promise<ResOf<typeof signOutUser>> {
-    const sessionsEnded = await svc.signOut(auth, params.id);
-    await audit(req, { action: 'admin.user.sign_out', resourceType: 'user', resourceId: params.id, metadata: { reason: body.reason, sessionsEnded } });
-    return { ok: true, sessionsEnded };
-  },
-
-  async hospitals({ query }: CtxOf<typeof listHospitals>): Promise<ResOf<typeof listHospitals>> {
-    return (await svc.hospitals(query.status, query)).map((h) => ({
-      id: h.id,
-      name: h.name,
-      registrationNumber: h.registrationNumber,
-      email: h.email,
-      state: h.state,
-      verificationStatus: h.verificationStatus,
-      documentIds: h.documents.map((d) => d.id),
-      createdAt: h.createdAt.toISOString(),
-    }));
-  },
-
-  async verifyHospital({ params, body, req }: CtxOf<typeof verifyHospital>): Promise<ResOf<typeof verifyHospital>> {
-    await svc.verifyHospital(params.id, body.decision, body.note);
-    await audit(req, { action: 'admin.hospital.verification', resourceType: 'hospital', resourceId: params.id, metadata: { decision: body.decision, note: body.note } });
-    return { ok: true };
-  },
-
-  async pendingDoctors(): Promise<ResOf<typeof pendingDoctors>> {
-    return (await svc.pendingDoctors()).map((d) => ({
-      userId: d.userId,
-      firstName: d.user.firstName,
-      lastName: d.user.lastName,
-      email: d.user.email,
-      mdcnLicenseNumber: d.mdcnLicenseNumber,
-      specialty: d.specialty,
-      hospitals: d.user.memberships.map((m) => m.hospital.name),
-    }));
-  },
-
-  async verifyDoctor({ auth, params, body, req }: CtxOf<typeof verifyDoctorLicence>): Promise<ResOf<typeof verifyDoctorLicence>> {
-    await svc.verifyDoctor(auth.userId, params.id, body.decision);
-    await audit(req, { action: 'admin.doctor.verification', resourceType: 'doctor', resourceId: params.id, metadata: { decision: body.decision, note: body.note } });
-    return { ok: true };
-  },
-
-  async closeHospital({ auth, params, body, req }: CtxOf<typeof closeHospitalByAdmin>): Promise<ResOf<typeof closeHospitalByAdmin>> {
-    const r = await svc.closeHospital(auth.userId, params.id, body.reason);
-    await audit(req, { action: 'admin.hospital.close', resourceType: 'hospital', resourceId: params.id, metadata: { reason: body.reason, ...r } });
-    return { ok: true, ...r };
-  },
+  stats: () => svc.stats(),
+  searchUsers: ({ query }: CtxOf<typeof searchUsers>) => svc.searchUsers(query),
+  userDetail: ({ meta, params }: CtxOf<typeof userDetail>) => svc.userDetail(meta, params.id),
+  setStatus: ({ auth, meta, params, body }: CtxOf<typeof setUserStatus>) => svc.setStatus(auth, meta, params.id, body),
+  resetMfa: ({ auth, meta, params, body }: CtxOf<typeof resetUserMfa>) => svc.resetMfa(auth, meta, params.id, body.reason),
+  deleteUser: ({ auth, meta, params, body }: CtxOf<typeof deleteUser>) => svc.deleteUser(auth, meta, params.id, body),
+  promote: ({ auth, meta, params, body }: CtxOf<typeof promoteUser>) => svc.promote(auth, meta, params.id, body.reason),
+  demote: ({ auth, meta, params, body }: CtxOf<typeof demoteUser>) => svc.demote(auth, meta, params.id, body.reason),
+  addNote: ({ auth, meta, params, body }: CtxOf<typeof addUserNote>) => svc.addNote(auth, meta, params.id, body.body),
+  signOut: ({ auth, meta, params, body }: CtxOf<typeof signOutUser>) => svc.signOut(auth, meta, params.id, body.reason),
+  hospitals: ({ query }: CtxOf<typeof listHospitals>) => svc.hospitals(query),
+  verifyHospital: ({ meta, params, body }: CtxOf<typeof verifyHospital>) => svc.verifyHospital(meta, params.id, body),
+  pendingDoctors: () => svc.pendingDoctors(),
+  verifyDoctor: ({ auth, meta, params, body }: CtxOf<typeof verifyDoctorLicence>) => svc.verifyDoctor(auth, meta, params.id, body),
+  closeHospital: ({ auth, meta, params, body }: CtxOf<typeof closeHospitalByAdmin>) => svc.closeHospital(auth, meta, params.id, body),
 };

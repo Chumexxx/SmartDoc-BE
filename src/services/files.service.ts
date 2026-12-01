@@ -3,6 +3,8 @@ import { forbidden, notFound } from '../errors/app-error.js';
 import { activeHospitalIds, canAccessEncounter } from '../security/policies.js';
 import { filesRepository as repo } from '../repositories/files.repository.js';
 import { getObject, signFileUrl, verifyFileSignature } from '../integrations/storage.js';
+import type { RequestMeta } from '../models/request.model.js';
+import { audit } from './audit.service.js';
 
 const isAdmin = (auth: AuthContext) => auth.role === 'ADMIN' || auth.role === 'SUPER_ADMIN';
 
@@ -30,12 +32,14 @@ export const filesService = {
     return signFileUrl(a.id, auth.userId);
   },
 
-  /** Resolve a signed link: returns the decrypted bytes and who downloaded them (for the audit trail). */
-  async download(attachmentId: string, link: { u: string; exp: number; sig: string }) {
+  /** Resolve a signed link to the decrypted bytes. The download is audited against whoever the link was issued to. */
+  async download(meta: RequestMeta, attachmentId: string, link: { u: string; exp: number; sig: string }) {
     if (!verifyFileSignature(attachmentId, link.u, link.exp, link.sig)) throw forbidden('This link has expired');
     const a = await repo.findWithPatient(attachmentId);
     if (!a) throw notFound('File');
     const actor = await repo.roleOf(link.u);
-    return { attachment: a, data: await getObject(a.storageKey), actor: actor ? { userId: link.u, role: actor.role } : null };
+    const data = await getObject(a.storageKey);
+    await audit(meta, { action: 'file.download', resourceType: 'attachment', resourceId: a.id, patientId: a.encounter?.patientId ?? null }, actor ? { userId: link.u, role: actor.role } : null);
+    return { mimeType: a.mimeType, data };
   },
 };

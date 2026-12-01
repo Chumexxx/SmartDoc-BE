@@ -11,6 +11,8 @@ import { AUDIO_TYPES, IMAGE_TYPES, VIDEO_TYPES, putObject, sniffType } from '../
 import { postMessage, systemMessage } from './messages.service.js';
 import { toEncounterSummary, toMessageDto, toTriageDto } from '../dtos/encounters.dto.js';
 import { encountersRepository as repo } from '../repositories/encounters.repository.js';
+import type { RequestMeta } from '../models/request.model.js';
+import { audit } from './audit.service.js';
 import { GREETING, MAX_OPEN_CONSULTATIONS, MEDIA_MAX_MB, type MediaKind } from '../models/encounters.model.js';
 
 type Lang = 'en' | 'pcm' | 'yo' | 'ha' | 'ig';
@@ -47,13 +49,14 @@ export const encountersService = {
     };
   },
 
-  async start(patientId: string, input: { channel: 'WEB' | 'MOBILE'; language?: Lang }) {
+  async start(meta: RequestMeta, patientId: string, input: { channel: 'WEB' | 'MOBILE'; language?: Lang }) {
     const user = await repo.findUser(patientId);
     const language = input.language ?? user.preferredLanguage;
     if ((await repo.countOpenFor(patientId)) >= MAX_OPEN_CONSULTATIONS) throw badRequest('You have several open consultations. Close one before starting another.');
     const e = await repo.create({ patientId, channel: input.channel, language });
     await postMessage({ encounterId: e.id, senderType: 'AI', text: GREETING[language] ?? GREETING.en! });
-    return e;
+    await audit(meta, { action: 'encounter.create', resourceType: 'encounter', resourceId: e.id, patientId });
+    return this.detail(e.id, patientId);
   },
 
   async listMine(auth: AuthContext, q: { page: number; pageSize: number; status?: Encounter['status']; active?: boolean }) {
@@ -67,32 +70,42 @@ export const encountersService = {
     return (await repo.list(where, { skip: (q.page - 1) * q.pageSize, take: q.pageSize })).map(toEncounterSummary);
   },
 
-  open: (auth: AuthContext, id: string) => loadAccessibleEncounter(auth, id),
-
-  async messages(auth: AuthContext, id: string, after: string | undefined, limit: number) {
+  /** One consultation. Every read is recorded against the patient. */
+  async get(auth: AuthContext, meta: RequestMeta, id: string) {
     const e = await loadAccessibleEncounter(auth, id);
-    return { encounter: e, messages: (await repo.messages(e.id, after ? new Date(after) : undefined, limit)).map(toMessageDto) };
+    await audit(meta, { action: 'encounter.read', resourceType: 'encounter', resourceId: e.id, patientId: e.patientId });
+    return this.detail(e.id, auth.userId);
   },
 
-  async sendText(auth: AuthContext, id: string, input: { text: string; idempotencyKey?: string }) {
+  async messages(auth: AuthContext, meta: RequestMeta, id: string, after: string | undefined, limit: number) {
+    const e = await loadAccessibleEncounter(auth, id);
+    const messages = (await repo.messages(e.id, after ? new Date(after) : undefined, limit)).map(toMessageDto);
+    await audit(meta, { action: 'encounter.messages.read', resourceType: 'encounter', resourceId: e.id, patientId: e.patientId });
+    return messages;
+  },
+
+  async sendText(auth: AuthContext, meta: RequestMeta, id: string, input: { text: string; idempotencyKey?: string }) {
     const e = await loadAccessibleEncounter(auth, id);
     assertCanPost(auth, e);
     if (input.idempotencyKey) {
       const dup = await repo.findByIdempotencyKey(e.id, input.idempotencyKey);
-      if (dup) return { encounter: e, result: { message: toMessageDto(dup), aiMessage: null, emergency: false, triageLevel: e.triageLevel } };
+      // A retry of a message that already arrived (offline outbox): same answer, nothing new to record.
+      if (dup) return { message: toMessageDto(dup), aiMessage: null, emergency: false, triageLevel: e.triageLevel };
     }
     const isPatient = e.patientId === auth.userId;
     const message = await postMessage({ encounterId: e.id, senderType: isPatient ? 'PATIENT' : 'DOCTOR', senderId: auth.userId, text: input.text, idempotencyKey: input.idempotencyKey });
-    return { encounter: e, result: await afterSend(e, isPatient, message, input.text) };
+    const result = await afterSend(e, isPatient, message, input.text);
+    await audit(meta, { action: 'encounter.message.create', resourceType: 'encounter', resourceId: e.id, patientId: e.patientId });
+    return result;
   },
 
-  async sendAttachment(auth: AuthContext, id: string, file: Express.Multer.File | undefined, input: { kind: MediaKind; durationSec?: number; idempotencyKey?: string }) {
+  async sendAttachment(auth: AuthContext, meta: RequestMeta, id: string, file: Express.Multer.File | undefined, input: { kind: MediaKind; durationSec?: number; idempotencyKey?: string }) {
     const e = await loadAccessibleEncounter(auth, id);
     assertCanPost(auth, e);
     if (!file) throw badRequest('Attach a file');
     if (input.idempotencyKey) {
       const dup = await repo.findByIdempotencyKey(e.id, input.idempotencyKey);
-      if (dup) return { encounter: e, attachmentId: dup.attachmentId, result: { message: toMessageDto(dup), aiMessage: null, emergency: false, triageLevel: e.triageLevel } };
+      if (dup) return { message: toMessageDto(dup), aiMessage: null, emergency: false, triageLevel: e.triageLevel };
     }
     if (file.size > MEDIA_MAX_MB[input.kind] * 1024 * 1024) {
       throw badRequest(`This ${input.kind === 'image' ? 'photo' : input.kind === 'voice' ? 'voice note' : 'video'} is too large (max ${MEDIA_MAX_MB[input.kind]} MB)`);
@@ -110,33 +123,38 @@ export const encountersService = {
       attachmentId: attachment.id,
       idempotencyKey: input.idempotencyKey,
     });
-    return { encounter: e, attachmentId: attachment.id, result: await afterSend(e, isPatient, message, transcript) };
+    const result = await afterSend(e, isPatient, message, transcript);
+    await audit(meta, { action: 'encounter.attachment.create', resourceType: 'attachment', resourceId: attachment.id, patientId: e.patientId });
+    return result;
   },
 
   async markRead(auth: AuthContext, id: string) {
     const e = await loadAccessibleEncounter(auth, id);
-    if (!isEncounterParticipant(auth, e)) return;
+    if (!isEncounterParticipant(auth, e)) return { ok: true as const };
     const now = new Date();
     await repo.markReadExcept(e.id, auth.userId, now);
     emitToEncounter(e.id, 'message:read', { encounterId: e.id, readerId: auth.userId, at: now.toISOString() });
+    return { ok: true as const };
   },
 
-  async requestDoctor(auth: AuthContext, id: string) {
+  async requestDoctor(auth: AuthContext, meta: RequestMeta, id: string) {
     const e = await loadAccessibleEncounter(auth, id);
     if (e.patientId !== auth.userId) throw forbidden();
     if (e.status !== 'AI_INTAKE') throw badRequest('A doctor has already been requested');
     await requestDoctor(e, e.triageLevel ?? 'GREEN', 'Patient asked for a doctor');
     await systemMessage(e.id, "We're finding a doctor for you. You'll be notified when they join.");
-    return e;
+    await audit(meta, { action: 'encounter.request_doctor', resourceType: 'encounter', resourceId: e.id, patientId: e.patientId });
+    return { ok: true as const };
   },
 
-  async close(auth: AuthContext, id: string, reason?: string) {
+  async close(auth: AuthContext, meta: RequestMeta, id: string, reason?: string) {
     const e = await loadAccessibleEncounter(auth, id);
     if (!isEncounterParticipant(auth, e)) throw forbidden();
-    if (e.status === 'CLOSED') return { encounter: e, changed: false };
+    if (e.status === 'CLOSED') return { ok: true as const };
     await repo.close(e.id, reason);
     await systemMessage(e.id, e.patientId === auth.userId ? 'You closed this consultation.' : 'The doctor closed this consultation.');
     emitToEncounter(e.id, 'encounter:updated', { id: e.id, status: 'CLOSED' });
-    return { encounter: e, changed: true };
+    await audit(meta, { action: 'encounter.close', resourceType: 'encounter', resourceId: e.id, patientId: e.patientId });
+    return { ok: true as const };
   },
 };

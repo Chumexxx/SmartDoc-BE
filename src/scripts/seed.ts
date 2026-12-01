@@ -195,13 +195,13 @@ async function createDemoData(passwordHash: string) {
 
   // Support requests in different states
   const open = async (requester: User | null, subject: string, category: Prisma.SupportTicketCreateInput['category'], message: string, extra: { paymentId?: string; encounterId?: string; contact?: { name: string; email: string } } = {}) =>
-    (await supportService.create({ requester, subject, category, message, source: requester ? 'APP' : 'CONTACT_FORM', ...extra })).ticket;
+    (await supportService.createTicket({ requester, subject, category, message, source: requester ? 'APP' : 'CONTACT_FORM', ...extra })).ticket;
   const t1 = await open(chioma, 'I was charged twice for one consultation', 'PAYMENT', 'I paid for my sore-throat consultation and the money left my account twice. Please refund one.', { paymentId: closedPayment.id });
-  await supportDeskService.reply(t1, tunde.id, 'Hi Chioma, thanks for flagging this. Only one payment went through on our side; the second attempt failed and your bank should reverse the hold within 3–5 working days. Could you confirm whether it has cleared?', { status: 'WAITING_ON_USER' });
-  await supportDeskService.update(t1, { assignedToId: tunde.id });
+  await supportDeskService.postReply(t1, tunde.id, 'Hi Chioma, thanks for flagging this. Only one payment went through on our side; the second attempt failed and your bank should reverse the hold within 3–5 working days. Could you confirm whether it has cleared?', { status: 'WAITING_ON_USER' });
+  await supportDeskService.applyUpdate(t1, { assignedToId: tunde.id });
   const t2 = await open(chioma, 'How do I share my record with another hospital?', 'PRIVACY', 'I want Abuja Demo Clinic to see my full record.');
-  await supportDeskService.reply(t2, tunde.id, 'Go to **Profile → Consent**, find the clinic and choose **Full record**. You can withdraw it at any time.', { status: 'RESOLVED' });
-  await supportService.rate((await prisma.supportTicket.findUniqueOrThrow({ where: { id: t2.id } })), 5, 'Quick and clear, thank you');
+  await supportDeskService.postReply(t2, tunde.id, 'Go to **Profile → Consent**, find the clinic and choose **Full record**. You can withdraw it at any time.', { status: 'RESOLVED' });
+  await supportService.saveRating((await prisma.supportTicket.findUniqueOrThrow({ where: { id: t2.id } })), 5, 'Quick and clear, thank you');
   await open(musa, 'Video call keeps dropping', 'TECHNICAL', 'Calls with patients drop after about a minute on mobile data.');
   await open(lagosAdmin, 'Can I change our consultation fee for children?', 'HOSPITAL', 'We want a lower fee for patients under 12.');
   await open(abujaAdmin, 'Lost my phone with the authenticator app', 'SECURITY', 'I can’t get codes any more. Please help me get back in.');

@@ -3,6 +3,7 @@ import { emitToUser } from '../realtime/socket.js';
 import { sendSms } from '../integrations/sms.js';
 import { sendExpoPush, type PushMessage } from '../integrations/expo-push.js';
 import { notificationsRepository as repo } from '../repositories/notifications.repository.js';
+import { toNotificationDto } from '../dtos/notifications.dto.js';
 
 export type NotificationInput = PushMessage;
 
@@ -25,9 +26,17 @@ export async function notify(userIds: string[], n: NotificationInput, opts: { ur
 export const notificationsService = {
   async list(userId: string, unreadOnly: boolean, page: { page: number; pageSize: number }) {
     const [items, unreadCount] = await Promise.all([repo.list(userId, unreadOnly, { skip: (page.page - 1) * page.pageSize, take: page.pageSize }), repo.countUnread(userId)]);
-    return { items, unreadCount };
+    return { unreadCount, items: items.map(toNotificationDto) };
   },
-  markRead: (userId: string, ids?: string[]) => repo.markRead(userId, ids),
-  registerDevice: (userId: string, token: string, platform: 'ios' | 'android' | 'web') => repo.registerDevice(userId, token, platform),
-  removeDevice: (userId: string, token: string) => repo.removeDevice(userId, token),
+  async markRead(userId: string, ids?: string[]) {
+    await repo.markRead(userId, ids);
+    return { ok: true as const };
+  },
+  async registerDevice(userId: string, token: string, platform: 'ios' | 'android' | 'web') {
+    await repo.registerDevice(userId, token, platform);
+    return { ok: true as const };
+  },
+  async removeDevice(userId: string, token: string) {
+    await repo.removeDevice(userId, token);
+  },
 };

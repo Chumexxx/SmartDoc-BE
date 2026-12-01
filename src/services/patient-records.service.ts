@@ -11,6 +11,8 @@ import { toPersonDto } from '../dtos/users.dto.js';
 import { clinicalRepository as repo } from '../repositories/clinical.repository.js';
 import { BASIS_LABEL, ageInYears } from '../models/clinical.model.js';
 import { toPrescriptionDto } from '../dtos/clinical.dto.js';
+import type { RequestMeta } from '../models/request.model.js';
+import { audit } from './audit.service.js';
 
 /**
  * Clinicians pulling patient records. Access always has a lawful basis (see core/access/policies.ts), checked on every
@@ -85,5 +87,19 @@ export const patientRecordsService = {
         appointments: appointments.map((a) => ({ id: a.id, startsAt: a.startsAt.toISOString(), status: a.status, doctorName: `Dr ${a.doctor.firstName} ${a.doctor.lastName}`, reason: a.reason })),
       },
     };
+  },
+
+  /** "My patients", recorded in the audit trail (the list itself reveals who is under care). */
+  async listPatients(auth: AuthContext, meta: RequestMeta, q?: string) {
+    const list = await this.myPatients(auth, q);
+    await audit(meta, { action: 'patients.list', resourceType: 'patient', metadata: { count: list.length, q: q ?? null } });
+    return list;
+  },
+
+  /** Open a patient's full record, recording the legal basis for access. */
+  async openRecord(auth: AuthContext, meta: RequestMeta, patientId: string) {
+    const { access, view } = await this.record(auth, patientId);
+    await audit(meta, { action: 'patient.record.read', resourceType: 'patient', resourceId: patientId, patientId, metadata: { basis: access.basis, accessUntil: access.until?.toISOString() ?? null } });
+    return view;
   },
 };

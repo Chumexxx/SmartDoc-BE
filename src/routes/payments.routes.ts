@@ -17,7 +17,15 @@ defineRoute(paymentsRouter, M, {
   summary: 'Start paying the consultation fee for a case a doctor has accepted',
   handler: c.start,
 });
-defineRoute(paymentsRouter, M, { ...checkPayment, method: 'get', path: '/:reference', tags, summary: 'Check a payment (verifies with Paystack if still pending)', handler: c.check });
+
+defineRoute(paymentsRouter, M, {
+  ...checkPayment,
+  method: 'get',
+  path: '/:reference',
+  tags,
+  summary: 'Check a payment (verifies with Paystack if still pending)',
+  handler: c.check,
+});
 
 // Development only: completes a payment when Paystack keys aren't configured.
 if (!env.isProd) paymentsRouter.get('/dev/complete/:reference', c.devComplete);

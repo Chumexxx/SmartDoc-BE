@@ -7,12 +7,33 @@ import { joinHospital } from './memberships.service.js';
 import { hashPassword, verifyPassword } from './password.service.js';
 import { consumeOtp, createOtp } from './otp.service.js';
 import { recoveryCodesLeft, verifySecondFactor, type SecondFactor } from './mfa.service.js';
-import { issueSession, revokeAllForUser, signPurposeToken, verifyPurposeToken, type SessionMeta } from './token.service.js';
+import { issueSession, revokeAllForUser, revokeFamily, rotateRefreshToken, signPurposeToken, verifyPurposeToken, type IssuedSession, type SessionMeta } from './token.service.js';
+import type { AuthContext } from '../middleware/auth.middleware.js';
+import { asActor, type RequestMeta } from '../models/request.model.js';
+import { toMeDto } from '../dtos/users.dto.js';
+import { usersRepository } from '../repositories/users.repository.js';
+import { audit } from './audit.service.js';
 import { authRepository as repo } from '../repositories/auth.repository.js';
 
 export const LOCK_AFTER = 5;
 export const LOCK_MINUTES = 15;
 const REGISTERED_MESSAGE = 'Check your email for a 6-digit verification code.';
+
+/** Where a new session was issued from (stored on the refresh token). */
+export const sessionMeta = (m: RequestMeta): SessionMeta => ({ userAgent: m.userAgent ?? undefined, ip: m.ip ?? undefined });
+
+/** A new session as the API returns it. The route layer decides where the refresh token goes (cookie or body). */
+export async function sessionView(userId: string, session: IssuedSession) {
+  const user = await usersRepository.me(userId);
+  return {
+    accessToken: session.accessToken,
+    expiresIn: session.expiresIn,
+    refreshToken: session.refreshToken,
+    mfaSetupRequired: MFA_REQUIRED_ROLES.has(user.role) && !user.mfaEnabledAt,
+    user: toMeDto(user),
+  };
+}
+export type SessionView = Awaited<ReturnType<typeof sessionView>>;
 
 async function sendVerificationCode(user: Pick<User, 'id' | 'email' | 'firstName'>) {
   const code = await createOtp(user.id, 'EMAIL_VERIFY');
@@ -66,24 +87,26 @@ export const authService = {
     return { email: user.email, message: REGISTERED_MESSAGE };
   },
 
-  async verifyEmail(email: string, code: string) {
+  async verifyEmail(meta: RequestMeta, email: string, code: string) {
     const user = await repo.byEmail(email);
     if (!user || user.emailVerifiedAt) throw badRequest('This code has expired. Request a new one.');
     await consumeOtp(user.id, 'EMAIL_VERIFY', code);
     await repo.update(user.id, { emailVerifiedAt: new Date(), status: 'ACTIVE' });
-    return user;
+    await audit(asActor(meta, user), { action: 'auth.email.verified', resourceType: 'user', resourceId: user.id });
+    return { ok: true as const };
   },
 
   async resendVerification(email: string) {
     const user = await repo.byEmail(email);
     if (user && !user.emailVerifiedAt) await sendVerificationCode(user).catch(ignoreCooldown);
+    return { ok: true as const };
   },
 
   /**
    * Password step. Returns either a session, or a short-lived token for the second step when two-step verification is
    * on. Five wrong passwords lock sign-in for 15 minutes. The session's mfa claim means a second factor was used.
    */
-  async login(email: string, password: string, meta: SessionMeta) {
+  async login(meta: RequestMeta, email: string, password: string) {
     const user = await repo.byEmail(email);
     if (user?.lockedUntil && user.lockedUntil > new Date()) throw tooMany(`Too many failed attempts. Try again after ${user.lockedUntil.toLocaleTimeString('en-NG')}.`);
     if (!user || !(await verifyPassword(user.passwordHash, password))) {
@@ -91,18 +114,21 @@ export const authService = {
         const fails = user.failedLoginCount + 1;
         await repo.update(user.id, { failedLoginCount: fails >= LOCK_AFTER ? 0 : fails, lockedUntil: fails >= LOCK_AFTER ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null });
       }
-      return { failedFor: user ?? null } as const;
+      if (user) await audit(asActor(meta, user), { action: 'auth.login.failed', resourceType: 'user', resourceId: user.id });
+      throw unauthorized('Incorrect email or password');
     }
     if (!user.emailVerifiedAt) throw badRequest('Verify your email before signing in', { code: 'EMAIL_NOT_VERIFIED', email: user.email });
     if (user.status !== 'ACTIVE') throw unauthorized('This account is not active. Contact support.');
     await repo.update(user.id, { failedLoginCount: 0, lockedUntil: null });
-    if (user.mfaEnabledAt) return { user, mfaToken: signPurposeToken(user.id, 'mfa-login', 5 * 60) } as const;
+    if (user.mfaEnabledAt) return { mfaRequired: true as const, mfaToken: signPurposeToken(user.id, 'mfa-login', 5 * 60) };
     await repo.update(user.id, { lastLoginAt: new Date() });
-    return { user, session: await issueSession(user, false, meta) } as const;
+    const session = await issueSession(user, false, sessionMeta(meta));
+    await audit(asActor(meta, user), { action: 'auth.login', resourceType: 'user', resourceId: user.id });
+    return { mfaRequired: false as const, session: await sessionView(user.id, session) };
   },
 
   /** Second step: an authenticator code or a recovery code. Five wrong codes lock sign-in for 15 minutes. */
-  async loginMfa(mfaToken: string, factor: SecondFactor, meta: SessionMeta) {
+  async loginMfa(meta: RequestMeta, mfaToken: string, factor: SecondFactor) {
     const user = await repo.byId(verifyPurposeToken(mfaToken, 'mfa-login'));
     if (!user?.mfaSecretEnc || !user.mfaEnabledAt || user.status !== 'ACTIVE') throw unauthorized();
     if (user.lockedUntil && user.lockedUntil > new Date()) throw tooMany(`Too many failed attempts. Try again after ${user.lockedUntil.toLocaleTimeString('en-NG')}.`);
@@ -110,24 +136,45 @@ export const authService = {
     if (!via) {
       const fails = user.mfaFailedCount + 1;
       await repo.update(user.id, { mfaFailedCount: fails >= LOCK_AFTER ? 0 : fails, lockedUntil: fails >= LOCK_AFTER ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null });
-      return { user, failed: true as const, usedRecovery: !!factor.recoveryCode };
+      await audit(asActor(meta, user), { action: 'auth.mfa.failed', resourceType: 'user', resourceId: user.id });
+      throw badRequest(factor.recoveryCode ? 'That recovery code is incorrect or has already been used.' : 'That code is incorrect or has already been used.');
     }
     await repo.update(user.id, { lastLoginAt: new Date(), mfaFailedCount: 0 });
-    const session = await issueSession(user, true, meta);
+    const session = await issueSession(user, true, sessionMeta(meta));
     let left: number | null = null;
     if (via === 'recovery') {
       left = await recoveryCodesLeft(user.id);
       await securityEmail(user, 'A SmartDoc recovery code was used', `Someone signed in to your SmartDoc account with one of your recovery codes. You have ${left} left. If you've lost your authenticator, change it from Account → Security, and create new recovery codes.`);
     }
-    return { user, failed: false as const, via, session, recoveryCodesLeft: left };
+    await audit(asActor(meta, user), { action: 'auth.login', resourceType: 'user', resourceId: user.id, metadata: { mfa: via } });
+    if (via === 'recovery') await audit(asActor(meta, user), { action: 'auth.mfa.recovery_used', resourceType: 'user', resourceId: user.id, metadata: { left } });
+    return { session: await sessionView(user.id, session), recoveryCodesLeft: left };
   },
 
   mfaSetupRequired: (user: Pick<User, 'role' | 'mfaEnabledAt'>) => MFA_REQUIRED_ROLES.has(user.role) && !user.mfaEnabledAt,
-  refreshOwner: (refreshToken: string) => repo.refreshOwner(refreshToken),
+
+  /** Swap a refresh token for a new session (the old token is spent; reuse revokes the whole family). */
+  async refresh(meta: RequestMeta, presented: string | undefined) {
+    if (!presented) throw unauthorized('Session expired. Please sign in again.');
+    const session = await rotateRefreshToken(presented, sessionMeta(meta));
+    return sessionView(await repo.refreshOwner(session.refreshToken), session);
+  },
+
+  async logout(meta: RequestMeta, auth: AuthContext) {
+    await revokeFamily(auth.sessionId);
+    await audit(meta, { action: 'auth.logout', resourceType: 'user', resourceId: auth.userId });
+    return { ok: true as const };
+  },
+
+  async logoutEverywhere(meta: RequestMeta, auth: AuthContext) {
+    await revokeAllForUser(auth.userId);
+    await audit(meta, { action: 'auth.logout.all', resourceType: 'user', resourceId: auth.userId });
+    return { ok: true as const };
+  },
 
   async forgotPassword(email: string) {
     const user = await repo.byEmail(email);
-    if (!user || user.status !== 'ACTIVE') return;
+    if (!user || user.status !== 'ACTIVE') return { ok: true as const };
     try {
       const code = await createOtp(user.id, 'PASSWORD_RESET');
       await sendEmail({
@@ -138,24 +185,28 @@ export const authService = {
     } catch (err) {
       ignoreCooldown(err);
     }
+    return { ok: true as const };
   },
 
   /** Resetting signs out every device. */
-  async resetPassword(email: string, code: string, newPassword: string) {
+  async resetPassword(meta: RequestMeta, email: string, code: string, newPassword: string) {
     const user = await repo.byEmail(email);
     if (!user) throw badRequest('This code has expired. Request a new one.');
     await consumeOtp(user.id, 'PASSWORD_RESET', code);
     await repo.update(user.id, { passwordHash: await hashPassword(newPassword), failedLoginCount: 0, lockedUntil: null });
     await revokeAllForUser(user.id);
-    return user;
+    await audit(asActor(meta, user), { action: 'auth.password.reset', resourceType: 'user', resourceId: user.id });
+    return { ok: true as const };
   },
 
   /** Changing signs out every other device. */
-  async changePassword(userId: string, sessionId: string, current: string, next: string) {
+  async changePassword(meta: RequestMeta, userId: string, sessionId: string, current: string, next: string) {
     const user = await repo.byIdOrThrow(userId);
     if (!(await verifyPassword(user.passwordHash, current))) throw badRequest('Current password is incorrect');
     await repo.update(user.id, { passwordHash: await hashPassword(next) });
     await repo.revokeOtherSessions(user.id, sessionId);
+    await audit(meta, { action: 'auth.password.change', resourceType: 'user', resourceId: user.id });
+    return { ok: true as const };
   },
 
   // ─── Invitations: hospitals are how doctors (and co-administrators) get onto SmartDoc ───
@@ -163,21 +214,22 @@ export const authService = {
   async inviteInfo(token: string) {
     const invite = await repo.liveInvite(token);
     if (!invite) throw notFound('Invitation');
-    return { invite, accountExists: !!(await repo.byEmail(invite.email)) };
+    return { email: invite.email, firstName: invite.firstName, lastName: invite.lastName, role: invite.role, hospitalName: invite.hospital.name, accountExists: !!(await repo.byEmail(invite.email)) };
   },
 
-  async acceptInvite(token: string, input: { password: string; phone?: string; mdcnLicenseNumber?: string; specialty?: string }) {
+  async acceptInvite(meta: RequestMeta, token: string, input: { password: string; phone?: string; mdcnLicenseNumber?: string; specialty?: string }) {
     const invite = await repo.liveInvite(token);
     if (!invite) throw notFound('Invitation');
     if (invite.role === 'DOCTOR' && !input.mdcnLicenseNumber) throw badRequest('Your MDCN licence number is required');
     if (await repo.byEmail(invite.email)) throw conflict('You already have a SmartDoc account. Sign in, then open the invitation link again to join.');
     const { password, ...rest } = input;
     const user = await repo.createFromInvite(invite, { ...rest, passwordHash: await hashPassword(password) });
-    return { invite, user };
+    await audit(asActor(meta, user), { action: 'invite.accepted', resourceType: 'invite', resourceId: invite.id });
+    return { ok: true as const };
   },
 
   /** An existing account joins (or rejoins) a hospital. Licence verification carries over. */
-  async joinInvite(userId: string, token: string) {
+  async joinInvite(meta: RequestMeta, userId: string, token: string) {
     const invite = await repo.liveInvite(token);
     const user = await repo.byIdOrThrow(userId);
     // 404 rather than 403: don't confirm the invite exists to someone it wasn't sent to.
@@ -193,6 +245,7 @@ export const authService = {
       body: invite.role === 'DOCTOR' ? 'They can now take your cases.' : 'They can now manage the hospital.',
       data: { hospitalId: invite.hospitalId },
     });
-    return invite;
+    await audit(meta, { action: 'invite.joined', resourceType: 'invite', resourceId: invite.id, metadata: { hospitalId: invite.hospitalId } });
+    return { ok: true as const, hospitalId: invite.hospitalId, hospitalName: invite.hospital.name };
   },
 };

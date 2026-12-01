@@ -18,7 +18,16 @@ defineRoute(appointmentsRouter, M, {
   summary: 'Book an appointment in one of a doctor’s open slots',
   handler: c.book,
 });
-defineRoute(appointmentsRouter, M, { ...listAppointments, method: 'get', path: '', tags, summary: 'Your appointments (as patient or doctor)', handler: c.list });
+
+defineRoute(appointmentsRouter, M, {
+  ...listAppointments,
+  method: 'get',
+  path: '',
+  tags,
+  summary: 'Your appointments (as patient or doctor)',
+  handler: c.list,
+});
+
 defineRoute(appointmentsRouter, M, {
   ...changeAppointment,
   method: 'patch',

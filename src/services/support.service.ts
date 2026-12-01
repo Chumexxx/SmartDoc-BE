@@ -18,6 +18,11 @@ import {
   SUPPORT_SLA_HOURS,
 } from '../config/support.config.js';
 import { autoPriority, looksLikeEmergency, redactSensitive } from '../rules/support.rules.js';
+import { SUPPORT_CONTACT } from '../config/support.config.js';
+import type { RequestMeta } from '../models/request.model.js';
+import type { BodyOf } from '../models/contract.model.js';
+import type { contactForm, openTicket } from '../dtos/support.dto.js';
+import { audit } from './audit.service.js';
 import { supportRepository as repo } from '../repositories/support.repository.js';
 import { isOpen, type TicketWithMessages } from '../models/support.model.js';
 
@@ -226,7 +231,7 @@ export const supportService = {
     return t;
   },
 
-  async create(input: NewTicket) {
+  async createTicket(input: NewTicket) {
     const r = input.requester;
     if (input.encounterId) {
       if (!r) throw badRequest('Sign in to link a consultation');
@@ -279,7 +284,7 @@ export const supportService = {
   },
 
   /** A requester writes on their ticket. Writing on a resolved ticket reopens it (within the window and limit). */
-  async reply(t: SupportTicket, authorId: string | null, body: string, attachmentIds?: string[]) {
+  async addReply(t: SupportTicket, authorId: string | null, body: string, attachmentIds?: string[]) {
     if (t.mergedIntoId) throw conflict('This request was merged into another one. Reply there instead.');
     let reopened = false;
     if (!isOpen(t.status)) {
@@ -296,17 +301,91 @@ export const supportService = {
     return { ticket: updated, reopened };
   },
 
-  async rate(t: SupportTicket, rating: number, comment?: string) {
+  async saveRating(t: SupportTicket, rating: number, comment?: string) {
     if (isOpen(t.status)) throw conflict('You can rate this once it’s resolved');
     if (t.csatAt) throw conflict('You’ve already rated this request');
     return repo.update(t.id, { csatRating: rating, csatComment: comment ?? null, csatAt: new Date() });
   },
 
-  async resolve(t: SupportTicket) {
+  async markResolved(t: SupportTicket) {
     if (!isOpen(t.status)) return t;
     const updated = await repo.update(t.id, { status: 'RESOLVED', resolvedAt: new Date() });
     await systemNote(t.id, `You marked this request as resolved. Reply within ${REOPEN_WINDOW_DAYS} days if you need us again.`);
     return updated;
+  },
+
+  // ─── Use cases (what the support routes call) ───
+
+  /** Contact details, request categories and response targets for the contact screens. */
+  info() {
+    return {
+      contact: SUPPORT_CONTACT,
+      emergencyNotice: EMERGENCY_NOTICE,
+      categories: Object.entries(SUPPORT_CATEGORIES).map(([key, v]) => ({ key: key as keyof typeof SUPPORT_CATEGORIES, ...v })),
+      responseHours: { URGENT: SUPPORT_SLA_HOURS.URGENT.firstResponse, HIGH: SUPPORT_SLA_HOURS.HIGH.firstResponse, NORMAL: SUPPORT_SLA_HOURS.NORMAL.firstResponse, LOW: SUPPORT_SLA_HOURS.LOW.firstResponse },
+    };
+  },
+
+  /** Does a draft read like a medical emergency (which support can't handle)? */
+  emergencyCheck(text: string) {
+    const emergency = looksLikeEmergency(text);
+    return { emergency, notice: emergency ? EMERGENCY_NOTICE : null };
+  },
+
+  async uploadAttachment(ownerId: string, file: Express.Multer.File | undefined) {
+    const a = await this.upload(ownerId, file);
+    return { id: a.id, mimeType: a.mimeType, sizeBytes: a.sizeBytes };
+  },
+
+  /** A signed-in user opens a request (optionally linked to their consultation or payment). */
+  async open(meta: RequestMeta, userId: string, input: BodyOf<typeof openTicket>) {
+    const requester = await repo.userOrThrow(userId);
+    const { ticket, emergency } = await this.createTicket({ requester, ...input, source: 'APP' });
+    await audit(meta, { action: 'support.ticket.create', resourceType: 'support_ticket', resourceId: ticket.id, metadata: { category: ticket.category, priority: ticket.priority } });
+    return { ...(await fullView(ticket.id)), emergency };
+  },
+
+  async view(userId: string, id: string) {
+    await this.mine(userId, id);
+    return fullView(id);
+  },
+
+  /** Reply on your own request; replying to a resolved one reopens it (within the window and limit). */
+  async reply(meta: RequestMeta, userId: string, id: string, body: string, attachmentIds?: string[]) {
+    const t = await this.mine(userId, id);
+    const { reopened } = await this.addReply(t, userId, body, attachmentIds);
+    await audit(meta, { action: reopened ? 'support.ticket.reopen' : 'support.ticket.reply', resourceType: 'support_ticket', resourceId: t.id });
+    return fullView(t.id);
+  },
+
+  async resolve(meta: RequestMeta, userId: string, id: string) {
+    const t = await this.mine(userId, id);
+    await this.markResolved(t);
+    await audit(meta, { action: 'support.ticket.resolve_by_user', resourceType: 'support_ticket', resourceId: t.id });
+    return fullView(t.id);
+  },
+
+  async rate(meta: RequestMeta, userId: string, id: string, rating: number, comment?: string) {
+    const t = await this.mine(userId, id);
+    await this.saveRating(t, rating, comment);
+    await audit(meta, { action: 'support.ticket.rate', resourceType: 'support_ticket', resourceId: t.id, metadata: { rating } });
+    return fullView(t.id);
+  },
+
+  /** The public contact form. The reply link (with its private token) goes to the given email address. */
+  async contact(meta: RequestMeta, body: BodyOf<typeof contactForm>) {
+    const { ticket, emergency } = await this.createTicket({ requester: null, contact: { name: body.name, email: body.email, phone: body.phone }, subject: body.subject, category: body.category, message: body.message, source: 'CONTACT_FORM' });
+    await audit(meta, { action: 'support.contact.create', resourceType: 'support_ticket', resourceId: ticket.id, metadata: { category: ticket.category } }, null);
+    return { reference: ticket.reference, emergency, message: `Thanks, ${body.name.split(' ')[0]}. We’ve emailed you a private link to follow your request.` };
+  },
+
+  /** Following a contact-form request with its private link. */
+  publicView: async (reference: string, token: string) => fullView((await supportService.byToken(reference, token)).id),
+
+  async publicReply(reference: string, token: string, body: string) {
+    const t = await this.byToken(reference, token);
+    await this.addReply(t, null, body);
+    return fullView(t.id);
   },
 };
 

@@ -8,13 +8,15 @@ import { emitToUser } from '../realtime/socket.js';
 import { notify } from './notifications.service.js';
 import { systemMessage } from './messages.service.js';
 import { clinicalRepository as repo } from '../repositories/clinical.repository.js';
+import type { RequestMeta } from '../models/request.model.js';
+import { audit } from './audit.service.js';
 
 const displayName = (u: Pick<User, 'role' | 'firstName' | 'lastName'>) => (u.role === 'DOCTOR' ? `Dr ${u.firstName} ${u.lastName}` : u.firstName);
 
 /** Voice and video calls (LiveKit) between the two people in an open consultation. */
 export const callsService = {
   /** Start a call and ring the other participant (in-app and by high-priority push). */
-  async start(auth: AuthContext, encounterId: string, type: 'AUDIO' | 'VIDEO') {
+  async start(auth: AuthContext, meta: RequestMeta, encounterId: string, type: 'AUDIO' | 'VIDEO') {
     const e = await loadAccessibleEncounter(auth, encounterId);
     if (!isEncounterParticipant(auth, e) || !e.doctorId) throw forbidden();
     if (e.status !== 'WITH_DOCTOR') throw badRequest('Calls are available once the doctor has joined');
@@ -24,17 +26,19 @@ export const callsService = {
     const otherId = e.patientId === auth.userId ? e.doctorId : e.patientId;
     emitToUser(otherId, 'call:incoming', { callId: call.id, encounterId: e.id, type, from: { id: me.id, name: me.role === 'DOCTOR' ? `Dr ${me.lastName}` : me.firstName } });
     await notify([otherId], { type: 'call.incoming', title: `Incoming ${type === 'VIDEO' ? 'video' : 'voice'} call`, body: 'Tap to answer in SmartDoc.', data: { callId: call.id, encounterId: e.id, callType: type } }, { urgent: true });
-    return { call, patientId: e.patientId, token: { callId: call.id, roomName: call.roomName, type: call.type, ...creds } };
+    await audit(meta, { action: 'call.start', resourceType: 'call', resourceId: call.id, patientId: e.patientId, metadata: { type } });
+    return { callId: call.id, roomName: call.roomName, type: call.type, ...creds };
   },
 
-  async join(auth: AuthContext, callId: string) {
+  async join(auth: AuthContext, meta: RequestMeta, callId: string) {
     const call = await repo.callWithEncounter(callId);
     if (!call || !isEncounterParticipant(auth, call.encounter)) throw notFound('Call');
     if (call.endedAt) throw badRequest('This call has ended');
     const me = await repo.user(auth.userId);
     if (!call.answeredAt && call.startedById !== auth.userId) await repo.markCallAnswered(call.id);
     const creds = await createCallToken(call.roomName, auth.userId, displayName(me));
-    return { call, token: { callId: call.id, roomName: call.roomName, type: call.type, ...creds } };
+    await audit(meta, { action: 'call.join', resourceType: 'call', resourceId: call.id, patientId: call.encounter.patientId });
+    return { callId: call.id, roomName: call.roomName, type: call.type, ...creds };
   },
 
   /** End or decline. Leaves a note in the chat ("call ended, N min" or "missed call"). */
@@ -48,5 +52,6 @@ export const callsService = {
       await systemMessage(call.encounterId, call.answeredAt ? `${kind === 'video' ? 'Video' : 'Voice'} call ended (${mins} min).` : `Missed ${kind} call.`);
     }
     for (const id of [call.encounter.patientId, call.encounter.doctorId].filter((x): x is string => !!x)) emitToUser(id, 'call:ended', { callId: call.id });
+    return { ok: true as const };
   },
 };

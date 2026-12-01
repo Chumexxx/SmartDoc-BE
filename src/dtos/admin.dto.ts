@@ -93,3 +93,26 @@ export const userDetail = {
 export const addUserNote = { params: idParam, body: z.object({ body: z.string().trim().min(3).max(2000) }).strict(), response: noteDto };
 export const signOutUser = { params: idParam, body: reasonBody, response: z.object({ ok: z.literal(true), sessionsEnded: z.number() }) };
 export const closeHospitalByAdmin = { params: idParam, body: reasonBody, response: z.object({ ok: z.literal(true), doctorsRemoved: z.number(), adminAccountsClosed: z.number(), requeued: z.number() }) };
+
+// ─── Mappers (database rows → response DTOs) ───────────────────────────────
+
+export const toAdminHospital = (h: { id: string; name: string; registrationNumber: string; email: string; state: string | null; verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED'; createdAt: Date; documents: { id: string }[] }) => ({
+  id: h.id,
+  name: h.name,
+  registrationNumber: h.registrationNumber,
+  email: h.email,
+  state: h.state,
+  verificationStatus: h.verificationStatus,
+  documentIds: h.documents.map((d) => d.id),
+  createdAt: h.createdAt.toISOString(),
+});
+
+export const toPendingDoctor = (d: { userId: string; mdcnLicenseNumber: string; specialty: string | null; user: { firstName: string; lastName: string; email: string; memberships: { hospital: { name: string } }[] } }) => ({
+  userId: d.userId,
+  firstName: d.user.firstName,
+  lastName: d.user.lastName,
+  email: d.user.email,
+  mdcnLicenseNumber: d.mdcnLicenseNumber,
+  specialty: d.specialty,
+  hospitals: d.user.memberships.map((m) => m.hospital.name),
+});

@@ -7,25 +7,9 @@ import { OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { env } from './config/env.js';
 import { logger } from './utils/logger.js';
 import { errorHandler, notFoundHandler } from './errors/error-handler.js';
-import { generalLimiter } from './middleware/rate-limit.middleware.js';
 import { registry } from './routes/define-route.js';
-import { authRouter } from './routes/auth.routes.js';
-import { usersRouter } from './routes/users.routes.js';
-import { patientsRouter } from './routes/patients.routes.js';
-import { notificationsRouter } from './routes/notifications.routes.js';
-import { hospitalsRouter } from './routes/hospitals.routes.js';
-import { doctorsRouter } from './routes/doctors.routes.js';
-import { encountersRouter } from './routes/encounters.routes.js';
-import { filesRouter } from './routes/files.routes.js';
-import { clinicalRouter } from './routes/clinical.routes.js';
-import { appointmentsRouter } from './routes/appointments.routes.js';
-import { paymentsRouter, paystackWebhook } from './routes/payments.routes.js';
-import { adminRouter } from './routes/admin.routes.js';
-import { auditRouter } from './routes/audit.routes.js';
-import { analyticsRouter } from './routes/analytics.routes.js';
-import { supportRouter } from './routes/support.routes.js';
-import { supportDeskRouter } from './routes/support-desk.routes.js';
-import { helpAdminRouter, helpRouter } from './routes/help.routes.js';
+import { apiRouter } from './routes/index.js';
+import { paystackWebhook } from './routes/payments.routes.js';
 
 export function buildOpenApiDocument() {
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
@@ -72,27 +56,7 @@ export function createApp() {
     res.json(doc);
   });
 
-  const api = express.Router();
-  api.use(generalLimiter);
-  api.use('/auth', authRouter);
-  api.use('/me', usersRouter);
-  api.use('/me', patientsRouter);
-  api.use('/me', notificationsRouter);
-  api.use('/hospitals', hospitalsRouter);
-  api.use('/doctors', doctorsRouter);
-  api.use('/encounters', encountersRouter);
-  api.use('/files', filesRouter);
-  api.use('/clinical', clinicalRouter);
-  api.use('/appointments', appointmentsRouter);
-  api.use('/payments', paymentsRouter);
-  api.use('/admin', adminRouter);
-  api.use('/admin', auditRouter);
-  api.use('/admin', analyticsRouter);
-  api.use('/support', supportRouter);
-  api.use('/help', helpRouter);
-  api.use('/admin/support', supportDeskRouter);
-  api.use('/admin/help', helpAdminRouter);
-  app.use('/api/v1', api);
+  app.use('/api/v1', apiRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

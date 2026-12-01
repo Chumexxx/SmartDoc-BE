@@ -10,6 +10,7 @@ import {
   requireAuth,
   type AuthContext,
 } from '../middleware/auth.middleware.js';
+import { requestMeta, type RequestMeta } from '../models/request.model.js';
 
 export const registry = new OpenAPIRegistry();
 registry.registerComponent('securitySchemes', 'bearer', { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' });
@@ -42,6 +43,8 @@ export interface HandlerContext<P, Q, B, A> {
   query: Infer<Q>;
   body: Infer<B>;
   auth: A;
+  /** Who is calling and from where, for services to record in the audit trail. */
+  meta: RequestMeta;
   req: Request;
   res: Response;
 }
@@ -128,6 +131,7 @@ export function defineRoute<
       query: def.query ? def.query.parse(req.query) : undefined,
       body: def.body ? def.body.parse(req.body ?? {}) : undefined,
       auth: req.auth,
+      meta: requestMeta(req),
       req,
       res,
     } as HandlerContext<P, Q, B, Pub extends true ? AuthContext | undefined : AuthContext>;

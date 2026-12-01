@@ -2,6 +2,9 @@ import * as reports from '../repositories/analytics.repository.js';
 import { cached } from '../utils/metrics.js';
 import { resolveRange, toRangeDto, type RangeQuery, type ResolvedRange } from '../utils/date-range.js';
 import type { ExportTable } from '../dtos/analytics.dto.js';
+import { toCsv } from '../utils/csv.js';
+import type { RequestMeta } from '../models/request.model.js';
+import { audit } from './audit.service.js';
 
 const cacheKey = (section: string, q: RangeQuery) => `${section}:${q.period}:${q.from ?? ''}:${q.to ?? ''}:${q.compare}:${q.groupBy}`;
 
@@ -37,8 +40,11 @@ export const analyticsService = {
   revenue: (q: RangeQuery) => section('revenue', q, reports.revenue),
   attention: () => reports.attention(),
 
-  async exportTable(q: RangeQuery & { table: ExportTable }) {
+  /** Any table as CSV. Exports are audited. */
+  async exportCsv(meta: RequestMeta, q: RangeQuery & { table: ExportTable }) {
     const r = resolveRange(q);
-    return { range: r, rows: await exportRows(q.table, r) };
+    const rows = await exportRows(q.table, r);
+    await audit(meta, { action: 'admin.analytics.export', resourceType: 'analytics', metadata: { table: q.table, from: r.fromDate, to: r.toDate, rows: rows.length } });
+    return { filename: `smartdoc-${q.table}-${r.fromDate}-to-${r.toDate}.csv`, csv: toCsv(rows) };
   },
 };

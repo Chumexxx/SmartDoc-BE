@@ -1,25 +1,13 @@
-import type { CtxOf, ResOf } from '../routes/define-route.js';
+import type { CtxOf } from '../routes/define-route.js';
 import { sendCsv } from '../utils/csv.js';
-import { audit, queryAudit, verifyChain } from '../services/audit.service.js';
-import { auditCsv, type exportAudit, type searchAudit, type verifyAudit } from '../dtos/audit.dto.js';
+import { auditTrailService as svc } from '../services/audit.service.js';
+import type { exportAudit, searchAudit, verifyAudit } from '../dtos/audit.dto.js';
 
-/** The platform audit trail for SmartDoc admins. Reading, verifying and exporting it are themselves audited. */
 export const auditController = {
-  async search({ query, req }: CtxOf<typeof searchAudit>): Promise<ResOf<typeof searchAudit>> {
-    const result = await queryAudit(query);
-    await audit(req, { action: 'admin.audit.read', resourceType: 'audit', metadata: { filters: { ...query } } });
-    return result;
-  },
-
-  async verify({ req }: CtxOf<typeof verifyAudit>): Promise<ResOf<typeof verifyAudit>> {
-    const report = await verifyChain();
-    await audit(req, { action: 'admin.audit.verify', resourceType: 'audit', metadata: { ok: report.ok, checked: report.checked, firstBrokenId: report.firstBrokenId } });
-    return { ...report, verifiedAt: new Date().toISOString() };
-  },
-
-  async export({ query, req, res }: CtxOf<typeof exportAudit>) {
-    const { items, total } = await queryAudit({ ...query, page: 1, pageSize: 10_000 });
-    await audit(req, { action: 'admin.audit.export', resourceType: 'audit', metadata: { filters: { ...query }, rows: items.length, total } });
-    sendCsv(res, `smartdoc-audit-${new Date().toISOString().slice(0, 10)}.csv`, auditCsv(items));
+  search: ({ meta, query }: CtxOf<typeof searchAudit>) => svc.search(meta, query),
+  verify: ({ meta }: CtxOf<typeof verifyAudit>) => svc.verify(meta),
+  export: async ({ meta, query, res }: CtxOf<typeof exportAudit>) => {
+    const { filename, csv } = await svc.exportCsv(meta, query);
+    sendCsv(res, filename, csv);
   },
 };

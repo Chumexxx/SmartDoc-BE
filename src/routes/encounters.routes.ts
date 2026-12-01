@@ -10,10 +10,47 @@ export const encountersRouter = Router();
 const M = '/encounters';
 const tags = ['Encounters'];
 
-defineRoute(encountersRouter, M, { ...startEncounter, method: 'post', path: '', status: 201, tags, permissions: ['encounters:create'], summary: 'Start a new consultation with the AI assistant', handler: c.start });
-defineRoute(encountersRouter, M, { ...listEncounters, method: 'get', path: '', tags, permissions: ['encounters:read'], summary: 'Your consultations (patients: your own; doctors: those assigned to you)', handler: c.list });
-defineRoute(encountersRouter, M, { ...getEncounter, method: 'get', path: '/:id', tags, permissions: ['encounters:read'], summary: 'One consultation', handler: c.get });
-defineRoute(encountersRouter, M, { ...listMessages, method: 'get', path: '/:id/messages', tags, permissions: ['encounters:read'], summary: 'Messages in a consultation, oldest first. Use `after` to fetch only newer ones.', handler: c.messages });
+defineRoute(encountersRouter, M, {
+  ...startEncounter,
+  method: 'post',
+  path: '',
+  status: 201,
+  tags,
+  permissions: ['encounters:create'],
+  summary: 'Start a new consultation with the AI assistant',
+  handler: c.start,
+});
+
+defineRoute(encountersRouter, M, {
+  ...listEncounters,
+  method: 'get',
+  path: '',
+  tags,
+  permissions: ['encounters:read'],
+  summary: 'Your consultations (patients: your own; doctors: those assigned to you)',
+  handler: c.list,
+});
+
+defineRoute(encountersRouter, M, {
+  ...getEncounter,
+  method: 'get',
+  path: '/:id',
+  tags,
+  permissions: ['encounters:read'],
+  summary: 'One consultation',
+  handler: c.get,
+});
+
+defineRoute(encountersRouter, M, {
+  ...listMessages,
+  method: 'get',
+  path: '/:id/messages',
+  tags,
+  permissions: ['encounters:read'],
+  summary: 'Messages in a consultation, oldest first. Use `after` to fetch only newer ones.',
+  handler: c.messages,
+});
+
 defineRoute(encountersRouter, M, {
   ...sendText,
   method: 'post',
@@ -24,6 +61,7 @@ defineRoute(encountersRouter, M, {
   summary: 'Send a text message. While no doctor has joined, the AI replies in `aiMessage`.',
   handler: c.sendText,
 });
+
 defineRoute(encountersRouter, M, {
   ...sendAttachment,
   method: 'post',
@@ -35,6 +73,33 @@ defineRoute(encountersRouter, M, {
   summary: 'Send a voice note, photo or video (multipart: file, kind=voice|image|video, durationSec, idempotencyKey). Limits: voice/photo 15 MB, video 50 MB.',
   handler: c.sendAttachment,
 });
-defineRoute(encountersRouter, M, { ...markRead, method: 'post', path: '/:id/read', tags, permissions: ['encounters:read'], summary: 'Mark the other side’s messages as read', handler: c.markRead });
-defineRoute(encountersRouter, M, { ...requestDoctorContract, method: 'post', path: '/:id/request-doctor', tags, permissions: ['encounters:request-doctor'], summary: 'Ask for a human doctor now', handler: c.requestDoctor });
-defineRoute(encountersRouter, M, { ...closeEncounter, method: 'post', path: '/:id/close', tags, permissions: ['encounters:close'], summary: 'Close a consultation (patient or the assigned doctor)', handler: c.close });
+
+defineRoute(encountersRouter, M, {
+  ...markRead,
+  method: 'post',
+  path: '/:id/read',
+  tags,
+  permissions: ['encounters:read'],
+  summary: 'Mark the other side’s messages as read',
+  handler: c.markRead,
+});
+
+defineRoute(encountersRouter, M, {
+  ...requestDoctorContract,
+  method: 'post',
+  path: '/:id/request-doctor',
+  tags,
+  permissions: ['encounters:request-doctor'],
+  summary: 'Ask for a human doctor now',
+  handler: c.requestDoctor,
+});
+
+defineRoute(encountersRouter, M, {
+  ...closeEncounter,
+  method: 'post',
+  path: '/:id/close',
+  tags,
+  permissions: ['encounters:close'],
+  summary: 'Close a consultation (patient or the assigned doctor)',
+  handler: c.close,
+});

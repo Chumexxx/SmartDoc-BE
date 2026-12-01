@@ -7,13 +7,15 @@ import { emitToEncounter } from '../realtime/socket.js';
 import { systemMessage } from './messages.service.js';
 import { notify } from './notifications.service.js';
 import { paymentsRepository as repo } from '../repositories/payments.repository.js';
+import type { RequestMeta } from '../models/request.model.js';
+import { audit } from './audit.service.js';
 
 /**
  * Consultation fees. A patient pays after a doctor accepts a non-emergency case; settling a payment (from the webhook,
  * a status check, or the dev link) is idempotent and opens the consultation.
  */
 export const paymentsService = {
-  async start(patientId: string, encounterId: string, callbackUrl?: string) {
+  async start(meta: RequestMeta, patientId: string, encounterId: string, callbackUrl?: string) {
     const e = await repo.findEncounterForPayment(encounterId);
     if (!e || e.patientId !== patientId) throw notFound('Consultation');
     if (e.status !== 'AWAITING_PAYMENT') throw badRequest('No payment is due for this consultation');
@@ -32,6 +34,7 @@ export const paymentsService = {
       const callback = callbackUrl && env.CORS_ORIGINS.some((o) => callbackUrl.startsWith(o)) ? callbackUrl : `${env.WEB_APP_URL}/payments/return`;
       authorizationUrl = (await paystack.initialize({ email: e.patient.email, amountKobo, reference, callbackUrl: callback, metadata: { encounterId: e.id } })).authorization_url;
     }
+    await audit(meta, { action: 'payment.initialize', resourceType: 'payment', resourceId: reference, patientId });
     return { reference, status: 'PENDING' as const, amountKobo, authorizationUrl };
   },
 
@@ -68,6 +71,19 @@ export const paymentsService = {
   },
 
   /** Development only: simulate Paystack completing a payment when no keys are configured. */
+  /** The patient's view of one payment. */
+  async checkStatus(userId: string, reference: string) {
+    const p = await this.check(userId, reference);
+    return { reference: p.reference, status: p.status, amountKobo: p.amountKobo, authorizationUrl: null };
+  },
+
+  /** Paystack webhook: verify the signature over the raw body, then settle. Returns false for a forged call. */
+  async receiveWebhook(signature: string | string[] | undefined, rawBody: Buffer) {
+    if (!paystack.validSignature(signature, rawBody)) return false;
+    await this.handleWebhook(rawBody);
+    return true;
+  },
+
   async devComplete(reference: string) {
     if (paystackConfigured()) throw forbidden();
     const p = await repo.findByReference(reference);

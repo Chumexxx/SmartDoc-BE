@@ -1,10 +1,11 @@
 import type { Request } from 'express';
+import { requestMeta, type Actor, type RequestMeta } from '../models/request.model.js';
 import type { AuditLog, Prisma } from '@prisma/client';
 import { logger } from '../utils/logger.js';
 import { sha256 } from '../security/crypto.js';
 import { auditRepository as repo } from '../repositories/audit.repository.js';
 import { describeAction, isClinicalAccess } from '../models/audit.model.js';
-import type { AuditFilters, AuditRow } from '../dtos/audit.dto.js';
+import { auditCsv, type AuditFilters, type AuditRow } from '../dtos/audit.dto.js';
 
 export interface AuditEntry {
   action: string;
@@ -45,8 +46,9 @@ export const GENESIS = 'smartdoc-audit-genesis';
  *    database owner disabling it) and edits or removes a row breaks the chain, which GET /admin/audit/verify detects.
  * Writes are awaited so that a request touching health data cannot succeed without leaving a trail.
  */
-export async function audit(req: Request | null, entry: AuditEntry, actor?: { userId: string; role: string } | null) {
-  const a = actor ?? req?.auth ?? null;
+export async function audit(source: RequestMeta | Request | null, entry: AuditEntry, actor?: Actor | null) {
+  const meta: RequestMeta | null = source && 'headers' in source ? requestMeta(source) : (source as RequestMeta | null);
+  const a = actor !== undefined ? actor : (meta?.actor ?? null);
   // Round-trip through JSON so we hash exactly what the database will store (undefined keys dropped, dates as strings).
   const metadata = entry.metadata === undefined ? null : (JSON.parse(JSON.stringify(entry.metadata)) as Prisma.InputJsonValue);
   const row = {
@@ -56,8 +58,8 @@ export async function audit(req: Request | null, entry: AuditEntry, actor?: { us
     resourceType: entry.resourceType,
     resourceId: entry.resourceId ?? null,
     patientId: entry.patientId ?? null,
-    ip: req?.ip ?? null,
-    userAgent: req?.headers['user-agent']?.slice(0, 300) ?? null,
+    ip: meta?.ip ?? null,
+    userAgent: meta?.userAgent ?? null,
     metadata: metadata as AuditLog['metadata'],
     createdAt: new Date(),
   };
@@ -144,3 +146,24 @@ export async function queryAudit(f: AuditFilters, scopeActorIds?: string[]): Pro
   });
   return { items, total };
 }
+
+/** The platform audit trail for SmartDoc admins. Reading, verifying and exporting it are themselves audited. */
+export const auditTrailService = {
+  async search(meta: RequestMeta, filters: AuditFilters) {
+    const result = await queryAudit(filters);
+    await audit(meta, { action: 'admin.audit.read', resourceType: 'audit', metadata: { filters: { ...filters } } });
+    return result;
+  },
+
+  async verify(meta: RequestMeta) {
+    const report = await verifyChain();
+    await audit(meta, { action: 'admin.audit.verify', resourceType: 'audit', metadata: { ok: report.ok, checked: report.checked, firstBrokenId: report.firstBrokenId } });
+    return { ...report, verifiedAt: new Date().toISOString() };
+  },
+
+  async exportCsv(meta: RequestMeta, filters: Omit<AuditFilters, 'page' | 'pageSize'>) {
+    const { items, total } = await queryAudit({ ...filters, page: 1, pageSize: 10_000 });
+    await audit(meta, { action: 'admin.audit.export', resourceType: 'audit', metadata: { filters: { ...filters }, rows: items.length, total } });
+    return { filename: `smartdoc-audit-${new Date().toISOString().slice(0, 10)}.csv`, csv: auditCsv(items) };
+  },
+};
