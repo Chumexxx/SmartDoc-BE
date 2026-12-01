@@ -52,7 +52,7 @@ export const adminRepository = {
   liveSessions: (userId: string) => prisma.refreshToken.count({ where: { userId, revokedAt: null, expiresAt: { gt: new Date() } } }),
 
   hospitalsByStatus: (status: 'PENDING' | 'VERIFIED' | 'REJECTED', page: { page: number; pageSize: number }) =>
-    prisma.hospital.findMany({ where: { verificationStatus: status }, include: { documents: { select: { id: true } } }, orderBy: { createdAt: 'asc' }, skip: (page.page - 1) * page.pageSize, take: page.pageSize }),
+    prisma.hospital.findMany({ where: { verificationStatus: status, closedAt: null }, include: { documents: { select: { id: true } }, registryEntry: true }, orderBy: { createdAt: 'asc' }, skip: (page.page - 1) * page.pageSize, take: page.pageSize }),
   hospitalWithAdmins: (id: string) => prisma.hospital.findUnique({ where: { id }, include: { memberships: { where: { role: 'ADMIN' }, include: { user: true } } } }),
   setHospitalVerification: (id: string, decision: 'VERIFIED' | 'REJECTED') => prisma.hospital.update({ where: { id }, data: { verificationStatus: decision, verifiedAt: decision === 'VERIFIED' ? new Date() : null } }),
 

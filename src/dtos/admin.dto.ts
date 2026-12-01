@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { User } from '@prisma/client';
 import { roleEnum } from './users.dto.js';
+import { registryMatchDto } from './facility-registry.dto.js';
 
 const idParam = z.object({ id: z.uuid() });
 const ok = z.object({ ok: z.literal(true) });
@@ -48,6 +49,8 @@ export const adminHospitalDto = z.object({
   verificationStatus: z.enum(['PENDING', 'VERIFIED', 'REJECTED']),
   documentIds: z.array(z.string()),
   createdAt: z.string(),
+  /** The national registry record this hospital registered as (null for accounts created before the registry check). */
+  registry: registryMatchDto,
 });
 
 // ─── Contracts ─────────────────────────────────────────────────────────────
@@ -96,7 +99,8 @@ export const closeHospitalByAdmin = { params: idParam, body: reasonBody, respons
 
 // ─── Mappers (database rows → response DTOs) ───────────────────────────────
 
-export const toAdminHospital = (h: { id: string; name: string; registrationNumber: string; email: string; state: string | null; verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED'; createdAt: Date; documents: { id: string }[] }) => ({
+type RegistryRecord = { facilityCode: string; name: string; state: string; lga: string | null; ownership: string | null; facilityLevel: string | null; operationalStatus: string | null; registrationStatus: string | null; phone: string | null; email: string | null; source: string };
+export const toAdminHospital = (h: { id: string; name: string; registrationNumber: string; email: string; state: string | null; verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED'; createdAt: Date; documents: { id: string }[]; registryEntry: RegistryRecord | null }) => ({
   id: h.id,
   name: h.name,
   registrationNumber: h.registrationNumber,
@@ -105,6 +109,9 @@ export const toAdminHospital = (h: { id: string; name: string; registrationNumbe
   verificationStatus: h.verificationStatus,
   documentIds: h.documents.map((d) => d.id),
   createdAt: h.createdAt.toISOString(),
+  registry: h.registryEntry
+    ? { facilityCode: h.registryEntry.facilityCode, name: h.registryEntry.name, state: h.registryEntry.state, lga: h.registryEntry.lga, ownership: h.registryEntry.ownership, facilityLevel: h.registryEntry.facilityLevel, operationalStatus: h.registryEntry.operationalStatus, registrationStatus: h.registryEntry.registrationStatus, phone: h.registryEntry.phone, email: h.registryEntry.email, source: h.registryEntry.source }
+    : null,
 });
 
 export const toPendingDoctor = (d: { userId: string; mdcnLicenseNumber: string; specialty: string | null; user: { firstName: string; lastName: string; email: string; memberships: { hospital: { name: string } }[] } }) => ({

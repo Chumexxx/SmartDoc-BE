@@ -249,6 +249,36 @@ model Hospital {
   documents    Attachment[]         @relation("HospitalDocuments")
   appointments Appointment[]
   patients     PatientProfile[]
+
+  /// The national registry facility this account was registered as (one SmartDoc account per facility). Released when
+  /// the hospital closes, so the real facility can register again.
+  registryEntryId String?                @unique @db.Uuid
+  registryEntry   FacilityRegistryEntry? @relation(fields: [registryEntryId], references: [id])
+}
+
+/// Nigeria's Health Facility Registry (Master Facility List), imported by SmartDoc admins. Hospitals can only register as a
+/// facility listed here, which stops anyone registering a hospital that doesn't exist.
+model FacilityRegistryEntry {
+  id                 String    @id @default(uuid()) @db.Uuid
+  /// The registry's facility code (built from state, LGA, ownership, level and a serial number)
+  facilityCode       String    @unique
+  name               String
+  state              String
+  lga                String?
+  ownership          String?
+  facilityLevel      String?
+  operationalStatus  String?
+  registrationStatus String?
+  /// Official contacts from the registry: the facility is told when someone registers it on SmartDoc
+  phone              String?
+  email              String?
+  address            String?
+  source             String    @default("HFR")
+  importedAt         DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  hospital           Hospital?
+
+  @@index([state])
 }
 
 enum MembershipRole {

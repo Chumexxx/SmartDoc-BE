@@ -37,6 +37,7 @@ async function main() {
   const passwordHash = await hashPassword(password);
   const fresh = !(await prisma.user.findUnique({ where: { email: email('patient.chioma') } }));
   if (fresh) await createDemoData(passwordHash);
+  await ensureDemoRegistry();
 
   // Every run: one new shared password for all demo accounts, two-step off, signed out everywhere.
   const demo = await prisma.user.findMany({ where: { email: { endsWith: `@${DOMAIN}` }, status: { not: 'DEACTIVATED' } }, select: { id: true } });
@@ -52,6 +53,35 @@ async function main() {
   writeFileSync(OUT, render(superAdmin));
   await seedHelpContent((superAdmin ?? (await prisma.user.findFirstOrThrow({ where: { email: email('admin.tunde') } }))).id);
   console.log(`${fresh ? 'Created' : 'Refreshed'} the SmartDoc demo data. Sign-in details are in ${OUT} (git-ignored).`);
+}
+
+// ─── Demo facility registry ────────────────────────────────────────────────
+
+/**
+ * Hospitals register as a facility in the national Health Facility Registry. Production imports the real export
+ * (npm run registry:import); for local use the seed adds the demo hospitals' facilities plus a few unclaimed demo
+ * facilities you can register as. Every run makes sure they exist and links the demo hospitals to theirs.
+ */
+const DEMO_FACILITIES = [
+  { facilityCode: 'LSMOH/DEMO/001', name: 'Lagos Demo Hospital', state: 'Lagos', lga: 'Ikeja', ownership: 'Private', facilityLevel: 'Secondary' },
+  { facilityCode: 'FCT/DEMO/014', name: 'Abuja Demo Clinic', state: 'FCT', lga: 'Abuja Municipal', ownership: 'Private', facilityLevel: 'Primary' },
+  { facilityCode: 'KNSMOH/DEMO/203', name: 'Kano Demo Specialist Hospital', state: 'Kano', lga: 'Nassarawa', ownership: 'Public', facilityLevel: 'Tertiary' },
+  { facilityCode: 'OYSMOH/DEMO/310', name: 'Ibadan Demo Teaching Hospital', state: 'Oyo', lga: 'Ibadan North', ownership: 'Public', facilityLevel: 'Tertiary' },
+  { facilityCode: 'RVSMOH/DEMO/122', name: 'Port Harcourt Demo Medical Centre', state: 'Rivers', lga: 'Port Harcourt', ownership: 'Private', facilityLevel: 'Secondary' },
+  { facilityCode: 'ENSMOH/DEMO/045', name: 'Enugu Demo Family Clinic', state: 'Enugu', lga: 'Enugu East', ownership: 'Private', facilityLevel: 'Primary' },
+  { facilityCode: 'KDSMOH/DEMO/077', name: 'Kaduna Demo General Hospital', state: 'Kaduna', lga: 'Kaduna North', ownership: 'Public', facilityLevel: 'Secondary' },
+  { facilityCode: 'LSMOH/DEMO/999', name: 'Surulere Demo Clinic (closed)', state: 'Lagos', lga: 'Surulere', ownership: 'Private', facilityLevel: 'Primary', operationalStatus: 'Closed' },
+];
+
+async function ensureDemoRegistry() {
+  for (const f of DEMO_FACILITIES) {
+    const entry = await prisma.facilityRegistryEntry.upsert({
+      where: { facilityCode: f.facilityCode },
+      create: { operationalStatus: 'Operational', source: 'DEMO', ...f, email: email(`registry.${f.facilityCode.split('/').pop()}`) },
+      update: {},
+    });
+    await prisma.hospital.updateMany({ where: { registrationNumber: f.facilityCode, registryEntryId: null, closedAt: null }, data: { registryEntryId: entry.id } });
+  }
 }
 
 // ─── Building the dataset ──────────────────────────────────────────────────
@@ -260,6 +290,8 @@ ${accounts.map((a) => `| ${a.who} | ${a.role} | ${a.email} | ${a.notes} |`).join
 ${superRow}
 
 Also try, signed out: the help centre (/help) and the contact form (/contact).
+
+To register a new hospital, search for one of the unclaimed demo facilities, e.g. "Ibadan Demo Teaching Hospital", "Port Harcourt Demo Medical Centre", "Enugu Demo Family Clinic" or "Kaduna Demo General Hospital". "Surulere Demo Clinic (closed)" shows how a closed facility is refused. Real deployments import the national registry with \`npm run registry:import -- <hfr-export.csv>\`.
 Emails (verification codes, invitations, support replies) are printed in the API console when SMTP isn't configured.
 `;
 }

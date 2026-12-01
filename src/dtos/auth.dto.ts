@@ -49,13 +49,11 @@ export const registerPatient = {
 export const registerHospital = {
   body: z.object({
     hospital: z.object({
-      name: z.string().trim().min(2).max(200),
-      registrationNumber: z.string().trim().min(3).max(60),
+      /** The facility's code in the national Health Facility Registry (find it with GET /facilities). */
+      facilityCode: z.string().trim().min(2).max(60),
       email: emailField,
       phone: nigerianPhone.optional(),
       address: z.string().trim().max(300).optional(),
-      city: z.string().trim().max(100).optional(),
-      state: z.string().trim().max(100).optional(),
       website: z.url().max(255).optional(),
       description: z.string().trim().max(2000).optional(),
       specialties: z.array(z.string().trim().min(1).max(100)).max(50).default([]),
@@ -68,6 +66,7 @@ export const registerHospital = {
   }),
   response: registeredResponse,
 };
+export type HospitalRegistration = z.output<typeof registerHospital.body>['hospital'];
 export const verifyEmail = { body: z.object({ email: emailField, code: sixDigits }), response: ok };
 export const resendVerification = { body: z.object({ email: emailField }), response: ok };
 

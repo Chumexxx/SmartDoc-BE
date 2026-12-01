@@ -17,6 +17,7 @@ import { analyticsRouter } from './analytics.routes.js';
 import { supportRouter } from './support.routes.js';
 import { supportDeskRouter } from './support-desk.routes.js';
 import { helpAdminRouter, helpRouter } from './help.routes.js';
+import { facilitiesRouter, facilityRegistryAdminRouter } from './facility-registry.routes.js';
 
 /** Every API route, mounted under /api/v1 by app.ts. Each router file is a table of routes → controllers. */
 export const apiRouter = Router();
@@ -39,3 +40,5 @@ apiRouter.use('/support', supportRouter);
 apiRouter.use('/help', helpRouter);
 apiRouter.use('/admin/support', supportDeskRouter);
 apiRouter.use('/admin/help', helpAdminRouter);
+apiRouter.use('/facilities', facilitiesRouter);
+apiRouter.use('/admin/facility-registry', facilityRegistryAdminRouter);

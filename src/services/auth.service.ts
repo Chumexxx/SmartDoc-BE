@@ -13,6 +13,8 @@ import { asActor, type RequestMeta } from '../models/request.model.js';
 import { toMeDto } from '../dtos/users.dto.js';
 import { usersRepository } from '../repositories/users.repository.js';
 import { audit } from './audit.service.js';
+import { facilityRegistryService } from './facility-registry.service.js';
+import type { HospitalRegistration } from '../dtos/auth.dto.js';
 import { authRepository as repo } from '../repositories/auth.repository.js';
 
 export const LOCK_AFTER = 5;
@@ -75,8 +77,22 @@ export const authService = {
     return { email: user.email, message: REGISTERED_MESSAGE };
   },
 
-  async registerHospital(hospital: Prisma.HospitalCreateInput & { registrationNumber: string }, admin: { email: string; password: string; firstName: string; lastName: string; phone?: string }) {
-    if (await repo.hospitalByRegistration(hospital.registrationNumber)) throw conflict('A hospital with this registration number is already registered');
+  /**
+   * A hospital registers as a facility in the national Health Facility Registry: the name, state and LGA come from the
+   * registry, and each facility can have only one SmartDoc account. The facility's officially registered email is told,
+   * so a real hospital finds out if someone else registers it. SmartDoc admins then verify the documents.
+   */
+  async registerHospital(input: HospitalRegistration, admin: { email: string; password: string; firstName: string; lastName: string; phone?: string }) {
+    const { facilityCode, ...details } = input;
+    const facility = await facilityRegistryService.forRegistration(facilityCode);
+    const hospital: Prisma.HospitalCreateInput = {
+      ...details,
+      name: facility.name,
+      registrationNumber: facility.facilityCode,
+      state: facility.state,
+      city: facility.lga,
+      registryEntry: { connect: { id: facility.id } },
+    };
     if (await repo.byEmail(admin.email)) {
       await existingEmailNotice(admin.email);
       return { email: admin.email, message: REGISTERED_MESSAGE };
@@ -84,6 +100,13 @@ export const authService = {
     const { password, ...rest } = admin;
     const user = await repo.createHospitalWithAdmin(hospital, { ...rest, passwordHash: await hashPassword(password) });
     await sendVerificationCode(user);
+    if (facility.email && facility.email !== user.email) {
+      await sendEmail({
+        to: facility.email,
+        subject: `${facility.name} was registered on SmartDoc`,
+        text: `Hello,\n\nSomeone has registered ${facility.name} (facility code ${facility.facilityCode}) on SmartDoc, the telehealth service, using the email ${user.email}. SmartDoc will check the registration before the hospital can receive patients.\n\nIf your facility did not do this, please reply to this email or contact support@smartdoc.ng so we can stop it.`,
+      }).catch(() => undefined);
+    }
     return { email: user.email, message: REGISTERED_MESSAGE };
   },
 

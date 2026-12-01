@@ -21,7 +21,8 @@
     "db:generate": "prisma generate",
     "db:seed": "tsx src/scripts/seed.ts",
     "openapi:write": "tsx src/scripts/writeOpenApi.ts",
-    "superadmin:create": "tsx src/scripts/createSuperAdmin.ts"
+    "superadmin:create": "tsx src/scripts/createSuperAdmin.ts",
+    "registry:import": "tsx src/scripts/importFacilityRegistry.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

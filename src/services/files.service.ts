@@ -33,13 +33,18 @@ export const filesService = {
   },
 
   /** Resolve a signed link to the decrypted bytes. The download is audited against whoever the link was issued to. */
-  async download(meta: RequestMeta, attachmentId: string, link: { u: string; exp: number; sig: string }) {
+  /**
+   * Players fetch media in several byte-range requests; the audit records one access per playback (the request that
+   * starts at the beginning of the file), not every chunk.
+   */
+  async download(meta: RequestMeta, attachmentId: string, link: { u: string; exp: number; sig: string }, range?: string) {
     if (!verifyFileSignature(attachmentId, link.u, link.exp, link.sig)) throw forbidden('This link has expired');
     const a = await repo.findWithPatient(attachmentId);
     if (!a) throw notFound('File');
     const actor = await repo.roleOf(link.u);
     const data = await getObject(a.storageKey);
-    await audit(meta, { action: 'file.download', resourceType: 'attachment', resourceId: a.id, patientId: a.encounter?.patientId ?? null }, actor ? { userId: link.u, role: actor.role } : null);
+    const firstChunk = !range || /^bytes=0-/.test(range);
+    if (firstChunk) await audit(meta, { action: 'file.download', resourceType: 'attachment', resourceId: a.id, patientId: a.encounter?.patientId ?? null }, actor ? { userId: link.u, role: actor.role } : null);
     return { mimeType: a.mimeType, data };
   },
 };

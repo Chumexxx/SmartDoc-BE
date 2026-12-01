@@ -1,5 +1,5 @@
 import type { EncounterStatus, Prisma, TriageLevel } from '@prisma/client';
-import { badRequest, notFound } from '../errors/app-error.js';
+import { badRequest, forbidden, notFound } from '../errors/app-error.js';
 import { assertHospitalRole } from '../security/policies.js';
 import type { AuthContext } from '../middleware/auth.middleware.js';
 import { verifyPassword } from './password.service.js';
@@ -18,6 +18,12 @@ import { hospitalsRepository as repo } from '../repositories/hospitals.repositor
 
 /** Everything below is for a hospital's administrators: each call first checks the caller administers that hospital. */
 const asAdmin = (auth: AuthContext, hospitalId: string) => assertHospitalRole(auth, hospitalId, ['ADMIN']);
+
+/** Doctors can only be brought onto SmartDoc by a hospital SmartDoc has verified. */
+async function assertVerified(hospitalId: string) {
+  const h = await repo.findById(hospitalId);
+  if (h.verificationStatus !== 'VERIFIED') throw forbidden('Your hospital must be verified by SmartDoc before you can invite doctors. We review registrations within 48 hours.');
+}
 
 export const hospitalsService = {
   search: async (q: { page: number; pageSize: number; q?: string; state?: string }) => (await repo.searchVerified(q)).map(toHospitalCard),
@@ -101,6 +107,7 @@ export const hospitalsService = {
 
   async invite(auth: AuthContext, meta: RequestMeta, hospitalId: string, input: InviteInput) {
     await asAdmin(auth, hospitalId);
+    await assertVerified(hospitalId);
     const { invite } = await createInvite(hospitalId, auth.userId, input);
     await audit(meta, { action: 'invite.create', resourceType: 'invite', resourceId: invite.id, metadata: { role: input.role } });
     return { id: invite.id };
@@ -109,6 +116,7 @@ export const hospitalsService = {
   /** Invite everyone on a CSV/Excel roster. Rows that can't be invited are reported, not fatal. */
   async importInvites(auth: AuthContext, meta: RequestMeta, hospitalId: string, file: Express.Multer.File | undefined) {
     await asAdmin(auth, hospitalId);
+    await assertVerified(hospitalId);
     if (!file) throw badRequest('Attach a CSV or Excel file');
     const mime = await sniffType(file, [...ROSTER_TYPES, 'application/zip']);
     let parsed;

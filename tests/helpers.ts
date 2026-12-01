@@ -48,12 +48,20 @@ export async function loginWithMfa(email: string) {
   return { token: enabled.body.accessToken as string, secret, id: enabled.body.user.id as string };
 }
 
+/** A facility in SmartDoc's copy of the national Health Facility Registry, for a test hospital to register as. */
+export async function createRegistryFacility(over: { email?: string; operationalStatus?: string } = {}) {
+  return prisma.facilityRegistryEntry.create({
+    data: { facilityCode: `TEST/${randomUUID().slice(0, 8).toUpperCase()}`, name: `Test Hospital ${randomUUID().slice(0, 4)}`, state: 'Lagos', lga: 'Ikeja', ownership: 'Private', facilityLevel: 'Secondary', operationalStatus: 'Operational', ...over },
+  });
+}
+
 export async function createHospital(verified = true) {
   const adminEmail = uniqueEmail('hadmin');
+  const facility = await createRegistryFacility();
   const reg = await api()
     .post('/api/v1/auth/register/hospital')
     .send({
-      hospital: { name: `Test Hospital ${randomUUID().slice(0, 4)}`, registrationNumber: `REG-${randomUUID().slice(0, 8)}`, email: uniqueEmail('hosp'), state: 'Lagos' },
+      hospital: { facilityCode: facility.facilityCode, email: uniqueEmail('hosp') },
       admin: { email: adminEmail, password: PASSWORD, firstName: 'Bola', lastName: 'Ade' },
       acceptTerms: true,
     });

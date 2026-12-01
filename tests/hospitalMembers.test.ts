@@ -30,6 +30,21 @@ describe('hospital accounts: administrators and doctors only', () => {
     await api().post(`/api/v1/hospitals/${h.hospitalId}/members/${h.adminId}/revoke`).set(bearer(h.adminToken)).send({ reason: 'Testing' }).expect(400);
   });
 
+  it('a hospital awaiting verification cannot invite doctors yet', async () => {
+    const h = await createHospital(false);
+    const res = await api()
+      .post(`/api/v1/hospitals/${h.hospitalId}/invites`)
+      .set(bearer(h.adminToken))
+      .send({ email: uniqueEmail('early'), firstName: 'Ada', lastName: 'Eze', role: 'DOCTOR' })
+      .expect(403);
+    expect(res.body.error.message).toMatch(/verified/);
+    await api()
+      .post(`/api/v1/hospitals/${h.hospitalId}/invites/import`)
+      .set(bearer(h.adminToken))
+      .attach('file', Buffer.from('first name,last name,email\nAda,Eze,ada@example.ng'), { filename: 'roster.csv', contentType: 'text/csv' })
+      .expect(403);
+  });
+
   it('a hospital user cannot act on another hospital', async () => {
     const a = await createHospital();
     const b = await createHospital();

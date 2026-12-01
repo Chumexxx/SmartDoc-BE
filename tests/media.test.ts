@@ -37,6 +37,37 @@ describe('photos and videos in a consultation', () => {
     await api().get(`/api/v1/files/${video.body.message.attachment.id}/url`).set(bearer(stranger.token)).expect(404);
   });
 
+  it('voice notes upload and play back the way browsers and phones fetch media', async () => {
+    // A real WebM (EBML) header with the "webm" doc type, as Chrome's MediaRecorder writes it.
+    const WEBM = Buffer.concat([Buffer.from('1a45dfa39f4286810142f7810142f2810442f381084282847765626d4287810442858102', 'hex'), Buffer.alloc(200, 1)]);
+    const patient = await createPatient();
+    const enc = await api().post('/api/v1/encounters').set(bearer(patient.token)).send({}).expect(201);
+    const sent = await api()
+      .post(`/api/v1/encounters/${enc.body.id}/attachments`)
+      .set(bearer(patient.token))
+      .field('kind', 'voice')
+      .field('durationSec', '4')
+      .attach('file', WEBM, { filename: 'voice-note.webm', contentType: 'audio/webm' })
+      .expect(200);
+    expect(sent.body.message.type).toBe('VOICE_NOTE');
+    expect(sent.body.message.attachment.mimeType).toBe('audio/webm');
+
+    const link = await api().get(`/api/v1/files/${sent.body.message.attachment.id}/url`).set(bearer(patient.token)).expect(200);
+    const path = new URL(link.body.url).pathname + new URL(link.body.url).search;
+
+    // The web app runs on another origin than the API, so the player must be allowed to embed it.
+    const whole = await api().get(path).expect(200);
+    expect(whole.headers['cross-origin-resource-policy']).toBe('cross-origin');
+    expect(whole.headers['accept-ranges']).toBe('bytes');
+    expect(Number(whole.headers['content-length'])).toBe(WEBM.length);
+
+    // Safari / iOS and seeking use byte ranges.
+    const part = await api().get(path).set('Range', 'bytes=0-9').expect(206);
+    expect(part.headers['content-range']).toBe(`bytes 0-9/${WEBM.length}`);
+    expect(part.body.length ?? Buffer.byteLength(part.text ?? '')).toBe(10);
+    await api().get(path).set('Range', `bytes=${WEBM.length + 5}-`).expect(416);
+  });
+
   it('rejects a file whose bytes do not match the declared kind', async () => {
     const patient = await createPatient();
     const enc = await api().post('/api/v1/encounters').set(bearer(patient.token)).send({}).expect(201);

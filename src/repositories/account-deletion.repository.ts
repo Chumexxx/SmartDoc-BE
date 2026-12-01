@@ -35,8 +35,14 @@ export const accountDeletionRepository = {
 
   hospital: (id: string) => prisma.hospital.findUnique({ where: { id } }),
   /** Closed hospitals drop out of search, consent and invitations (they're no longer "verified"). */
-  markHospitalClosed: (id: string, actorId: string, reason: string | null) =>
-    prisma.hospital.update({ where: { id }, data: { closedAt: new Date(), closedById: actorId, closedReason: reason, verificationStatus: 'REJECTED' } }),
+  markHospitalClosed: async (id: string, actorId: string, reason: string | null) => {
+    const h = await prisma.hospital.findUniqueOrThrow({ where: { id }, select: { registrationNumber: true } });
+    // Release the registry facility (and its registration number) so the real facility can register again later.
+    return prisma.hospital.update({
+      where: { id },
+      data: { closedAt: new Date(), closedById: actorId, closedReason: reason, verificationStatus: 'REJECTED', registryEntryId: null, registrationNumber: `${h.registrationNumber}~closed~${id.slice(0, 8)}` },
+    });
+  },
   activeMembersOf: (hospitalId: string) => prisma.hospitalMembership.findMany({ where: { hospitalId, active: true }, include: { user: { select: { id: true, email: true, firstName: true } } } }),
   /** Waiting cases go to everyone on duty; consent, preferred-hospital choices and pending invitations end. */
   releaseHospital: (hospitalId: string) =>
