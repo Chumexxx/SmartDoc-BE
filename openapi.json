@@ -134,14 +134,9 @@
                   "hospital": {
                     "type": "object",
                     "properties": {
-                      "name": {
+                      "facilityCode": {
                         "type": "string",
                         "minLength": 2,
-                        "maxLength": 200
-                      },
-                      "registrationNumber": {
-                        "type": "string",
-                        "minLength": 3,
                         "maxLength": 60
                       },
                       "email": {
@@ -156,14 +151,6 @@
                       "address": {
                         "type": "string",
                         "maxLength": 300
-                      },
-                      "city": {
-                        "type": "string",
-                        "maxLength": 100
-                      },
-                      "state": {
-                        "type": "string",
-                        "maxLength": 100
                       },
                       "website": {
                         "type": "string",
@@ -199,8 +186,7 @@
                       }
                     },
                     "required": [
-                      "name",
-                      "registrationNumber",
+                      "facilityCode",
                       "email"
                     ]
                   },
@@ -2539,6 +2525,494 @@
         }
       }
     },
+    "/api/v1/me/consents": {
+      "get": {
+        "summary": "Hospitals you have allowed to see your records",
+        "tags": [
+          "Me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "hospitalId": {
+                        "type": "string"
+                      },
+                      "hospitalName": {
+                        "type": "string"
+                      },
+                      "scope": {
+                        "type": "string",
+                        "enum": [
+                          "FULL_RECORD",
+                          "ENCOUNTERS_ONLY"
+                        ]
+                      },
+                      "grantedAt": {
+                        "type": "string"
+                      },
+                      "revokedAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "hospitalId",
+                      "hospitalName",
+                      "scope",
+                      "grantedAt",
+                      "revokedAt"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      },
+      "post": {
+        "summary": "Allow a hospital to see your records",
+        "tags": [
+          "Me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "hospitalId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "FULL_RECORD",
+                      "ENCOUNTERS_ONLY"
+                    ]
+                  }
+                },
+                "required": [
+                  "hospitalId",
+                  "scope"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/me/consents/{id}": {
+      "delete": {
+        "summary": "Withdraw a hospital’s access to your records",
+        "tags": [
+          "Me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/me/access-log": {
+      "get": {
+        "summary": "Who has accessed your health records (patients)",
+        "tags": [
+          "Me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "at": {
+                        "type": "string"
+                      },
+                      "action": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "actorName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "actorRole": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "at",
+                      "action",
+                      "description",
+                      "actorName",
+                      "actorRole"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/me/export": {
+      "get": {
+        "summary": "Download a copy of all your data (JSON)",
+        "tags": [
+          "Me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/me/delete-account": {
+      "post": {
+        "summary": "Delete your account. Needs your password, a second factor if two-step verification is on, and confirm: \"DELETE\". A hospital’s only administrator must also pass closeHospitals: true (the hospital’s account closes and its doctors lose access).",
+        "tags": [
+          "Me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "confirm": {
+                    "type": "string",
+                    "enum": [
+                      "DELETE"
+                    ]
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "recoveryCode": {
+                    "type": "string"
+                  },
+                  "closeHospitals": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "password",
+                  "confirm"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "hospitalsClosed": {
+                      "type": "number"
+                    },
+                    "requeued": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "hospitalsClosed",
+                    "requeued"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      },
+      "get": {
+        "summary": "What deleting your account would do (for the confirmation dialog)",
+        "tags": [
+          "Me"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "canDelete": {
+                      "type": "boolean"
+                    },
+                    "blockedReason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "needsSecondFactor": {
+                      "type": "boolean"
+                    },
+                    "hospitals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "ADMIN",
+                              "DOCTOR"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "role"
+                        ]
+                      }
+                    },
+                    "soleAdminOf": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "doctors": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "doctors"
+                        ]
+                      }
+                    },
+                    "openConsultations": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "canDelete",
+                    "blockedReason",
+                    "needsSecondFactor",
+                    "hospitals",
+                    "soleAdminOf",
+                    "openConsultations"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
     "/api/v1/me/patient-profile": {
       "get": {
         "summary": "Your medical profile (patients)",
@@ -3501,494 +3975,6 @@
         }
       }
     },
-    "/api/v1/me/consents": {
-      "get": {
-        "summary": "Hospitals you have allowed to see your records",
-        "tags": [
-          "Me"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string"
-                      },
-                      "hospitalId": {
-                        "type": "string"
-                      },
-                      "hospitalName": {
-                        "type": "string"
-                      },
-                      "scope": {
-                        "type": "string",
-                        "enum": [
-                          "FULL_RECORD",
-                          "ENCOUNTERS_ONLY"
-                        ]
-                      },
-                      "grantedAt": {
-                        "type": "string"
-                      },
-                      "revokedAt": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "hospitalId",
-                      "hospitalName",
-                      "scope",
-                      "grantedAt",
-                      "revokedAt"
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error"
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Not allowed"
-          }
-        }
-      },
-      "post": {
-        "summary": "Allow a hospital to see your records",
-        "tags": [
-          "Me"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "hospitalId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "scope": {
-                    "type": "string",
-                    "enum": [
-                      "FULL_RECORD",
-                      "ENCOUNTERS_ONLY"
-                    ]
-                  }
-                },
-                "required": [
-                  "hospitalId",
-                  "scope"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "id"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error"
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Not allowed"
-          }
-        }
-      }
-    },
-    "/api/v1/me/consents/{id}": {
-      "delete": {
-        "summary": "Withdraw a hospital’s access to your records",
-        "tags": [
-          "Me"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation error"
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Not allowed"
-          }
-        }
-      }
-    },
-    "/api/v1/me/access-log": {
-      "get": {
-        "summary": "Who has accessed your health records (patients)",
-        "tags": [
-          "Me"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "default": 1
-            },
-            "required": false,
-            "name": "page",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20
-            },
-            "required": false,
-            "name": "pageSize",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "at": {
-                        "type": "string"
-                      },
-                      "action": {
-                        "type": "string"
-                      },
-                      "description": {
-                        "type": "string"
-                      },
-                      "actorName": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "actorRole": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      }
-                    },
-                    "required": [
-                      "at",
-                      "action",
-                      "description",
-                      "actorName",
-                      "actorRole"
-                    ]
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error"
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Not allowed"
-          }
-        }
-      }
-    },
-    "/api/v1/me/export": {
-      "get": {
-        "summary": "Download a copy of all your data (JSON)",
-        "tags": [
-          "Me"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation error"
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Not allowed"
-          }
-        }
-      }
-    },
-    "/api/v1/me/delete-account": {
-      "post": {
-        "summary": "Delete your account. Needs your password, a second factor if two-step verification is on, and confirm: \"DELETE\". A hospital’s only administrator must also pass closeHospitals: true (the hospital’s account closes and its doctors lose access).",
-        "tags": [
-          "Me"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "password": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "confirm": {
-                    "type": "string",
-                    "enum": [
-                      "DELETE"
-                    ]
-                  },
-                  "code": {
-                    "type": "string"
-                  },
-                  "recoveryCode": {
-                    "type": "string"
-                  },
-                  "closeHospitals": {
-                    "type": "boolean",
-                    "default": false
-                  }
-                },
-                "required": [
-                  "password",
-                  "confirm"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "hospitalsClosed": {
-                      "type": "number"
-                    },
-                    "requeued": {
-                      "type": "number"
-                    }
-                  },
-                  "required": [
-                    "ok",
-                    "hospitalsClosed",
-                    "requeued"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error"
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Not allowed"
-          }
-        }
-      },
-      "get": {
-        "summary": "What deleting your account would do (for the confirmation dialog)",
-        "tags": [
-          "Me"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "canDelete": {
-                      "type": "boolean"
-                    },
-                    "blockedReason": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "needsSecondFactor": {
-                      "type": "boolean"
-                    },
-                    "hospitals": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "role": {
-                            "type": "string",
-                            "enum": [
-                              "ADMIN",
-                              "DOCTOR"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "role"
-                        ]
-                      }
-                    },
-                    "soleAdminOf": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "doctors": {
-                            "type": "number"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "doctors"
-                        ]
-                      }
-                    },
-                    "openConsultations": {
-                      "type": "number"
-                    }
-                  },
-                  "required": [
-                    "canDelete",
-                    "blockedReason",
-                    "needsSecondFactor",
-                    "hospitals",
-                    "soleAdminOf",
-                    "openConsultations"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error"
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Not allowed"
-          }
-        }
-      }
-    },
     "/api/v1/me/devices": {
       "post": {
         "summary": "Register a device for push notifications",
@@ -4404,7 +4390,7 @@
     },
     "/api/v1/hospitals/{hospitalId}": {
       "get": {
-        "summary": "Hospital details (members of the hospital)",
+        "summary": "Hospital details (its administrators)",
         "tags": [
           "Hospitals"
         ],
@@ -4554,7 +4540,7 @@
         }
       },
       "patch": {
-        "summary": "Update hospital details (hospital admins)",
+        "summary": "Update hospital details (hospital administrators)",
         "tags": [
           "Hospitals"
         ],
@@ -6976,6 +6962,52 @@
         }
       }
     },
+    "/api/v1/encounters/voice": {
+      "get": {
+        "summary": "Voice features available: transcription (talk to the AI) and speech (hear replies in a natural Nigerian voice)",
+        "tags": [
+          "Encounters"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "transcription": {
+                      "type": "boolean"
+                    },
+                    "speech": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "transcription",
+                    "speech"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
     "/api/v1/encounters": {
       "post": {
         "summary": "Start a new consultation with the AI assistant",
@@ -8549,6 +8581,72 @@
         }
       }
     },
+    "/api/v1/encounters/{id}/messages/{messageId}/speech": {
+      "post": {
+        "summary": "Read a reply aloud: returns a short-lived link to the audio (503 SPEECH_UNAVAILABLE when no voice provider is set; use the device voice)",
+        "tags": [
+          "Encounters"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "messageId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "expiresAt"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
     "/api/v1/encounters/{id}/read": {
       "post": {
         "summary": "Mark the other side’s messages as read",
@@ -9961,7 +10059,7 @@
     },
     "/api/v1/clinical/prescriptions": {
       "get": {
-        "summary": "All your prescriptions (patients)",
+        "summary": "All your prescriptions (patients: issued to you; doctors: issued by you)",
         "tags": [
           "Clinical"
         ],
@@ -10282,6 +10380,41 @@
                     },
                     "token": {
                       "type": "string"
+                    },
+                    "recording": {
+                      "type": "object",
+                      "properties": {
+                        "callId": {
+                          "type": "string"
+                        },
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "OFF",
+                            "REQUESTED",
+                            "DECLINED",
+                            "RECORDING",
+                            "PROCESSING",
+                            "SAVED",
+                            "FAILED"
+                          ]
+                        },
+                        "requestedById": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "callId",
+                        "available",
+                        "status",
+                        "requestedById"
+                      ]
                     }
                   },
                   "required": [
@@ -10289,7 +10422,8 @@
                     "roomName",
                     "type",
                     "url",
-                    "token"
+                    "token",
+                    "recording"
                   ]
                 }
               }
@@ -10355,6 +10489,41 @@
                     },
                     "token": {
                       "type": "string"
+                    },
+                    "recording": {
+                      "type": "object",
+                      "properties": {
+                        "callId": {
+                          "type": "string"
+                        },
+                        "available": {
+                          "type": "boolean"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "OFF",
+                            "REQUESTED",
+                            "DECLINED",
+                            "RECORDING",
+                            "PROCESSING",
+                            "SAVED",
+                            "FAILED"
+                          ]
+                        },
+                        "requestedById": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "callId",
+                        "available",
+                        "status",
+                        "requestedById"
+                      ]
                     }
                   },
                   "required": [
@@ -10362,7 +10531,8 @@
                     "roomName",
                     "type",
                     "url",
-                    "token"
+                    "token",
+                    "recording"
                   ]
                 }
               }
@@ -10436,9 +10606,258 @@
         }
       }
     },
+    "/api/v1/clinical/calls/{id}/recording": {
+      "post": {
+        "summary": "Ask to record the call (counts as your consent). Recording starts only when the other person agrees. 503 RECORDING_UNAVAILABLE when not set up.",
+        "tags": [
+          "Calls"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "callId": {
+                      "type": "string"
+                    },
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "OFF",
+                        "REQUESTED",
+                        "DECLINED",
+                        "RECORDING",
+                        "PROCESSING",
+                        "SAVED",
+                        "FAILED"
+                      ]
+                    },
+                    "requestedById": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "callId",
+                    "available",
+                    "status",
+                    "requestedById"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/calls/{id}/recording/respond": {
+      "post": {
+        "summary": "Agree to (starts recording) or decline the other person’s request to record",
+        "tags": [
+          "Calls"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "agree": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "agree"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "callId": {
+                      "type": "string"
+                    },
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "OFF",
+                        "REQUESTED",
+                        "DECLINED",
+                        "RECORDING",
+                        "PROCESSING",
+                        "SAVED",
+                        "FAILED"
+                      ]
+                    },
+                    "requestedById": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "callId",
+                    "available",
+                    "status",
+                    "requestedById"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/calls/{id}/recording/stop": {
+      "post": {
+        "summary": "Stop recording. The recording is saved, encrypted, in the consultation.",
+        "tags": [
+          "Calls"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "callId": {
+                      "type": "string"
+                    },
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "OFF",
+                        "REQUESTED",
+                        "DECLINED",
+                        "RECORDING",
+                        "PROCESSING",
+                        "SAVED",
+                        "FAILED"
+                      ]
+                    },
+                    "requestedById": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "callId",
+                    "available",
+                    "status",
+                    "requestedById"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
     "/api/v1/clinical/patients": {
       "get": {
-        "summary": "My patients: everyone you have treated, plus patients who shared their full record with your hospital",
+        "summary": "My patients: everyone you may currently open, and why",
         "tags": [
           "Clinical"
         ],
@@ -12227,6 +12646,309 @@
         }
       }
     },
+    "/api/v1/admin/users/{id}": {
+      "get": {
+        "summary": "One account in detail: memberships, activity counts, live sessions, recent actions and internal notes (no clinical content)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "firstName": {
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "PATIENT",
+                        "DOCTOR",
+                        "HOSPITAL",
+                        "ADMIN",
+                        "SUPER_ADMIN"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PENDING",
+                        "ACTIVE",
+                        "SUSPENDED",
+                        "DEACTIVATED"
+                      ]
+                    },
+                    "mfaEnabled": {
+                      "type": "boolean"
+                    },
+                    "lastLoginAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "emailVerified": {
+                      "type": "boolean"
+                    },
+                    "doctor": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "mdcnLicenseNumber": {
+                          "type": "string"
+                        },
+                        "specialty": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "verificationStatus": {
+                          "type": "string",
+                          "enum": [
+                            "PENDING",
+                            "VERIFIED",
+                            "REJECTED"
+                          ]
+                        },
+                        "onDuty": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "mdcnLicenseNumber",
+                        "specialty",
+                        "verificationStatus",
+                        "onDuty"
+                      ]
+                    },
+                    "memberships": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "hospitalId": {
+                            "type": "string"
+                          },
+                          "hospital": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "ADMIN",
+                              "DOCTOR"
+                            ]
+                          },
+                          "active": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "hospitalId",
+                          "hospital",
+                          "role",
+                          "active"
+                        ]
+                      }
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "consultationsAsPatient": {
+                          "type": "number"
+                        },
+                        "consultationsAsDoctor": {
+                          "type": "number"
+                        },
+                        "prescriptionsIssued": {
+                          "type": "number"
+                        },
+                        "payments": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "consultationsAsPatient",
+                        "consultationsAsDoctor",
+                        "prescriptionsIssued",
+                        "payments"
+                      ]
+                    },
+                    "sessions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "userAgent": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "ip": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "startedAt": {
+                            "type": "string"
+                          },
+                          "expiresAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "userAgent",
+                          "ip",
+                          "startedAt",
+                          "expiresAt"
+                        ]
+                      }
+                    },
+                    "recentActivity": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "resourceType": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "ip": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "at": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "action",
+                          "resourceType",
+                          "ip",
+                          "at"
+                        ]
+                      }
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "author": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "body",
+                          "author",
+                          "createdAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "email",
+                    "firstName",
+                    "lastName",
+                    "role",
+                    "status",
+                    "mfaEnabled",
+                    "lastLoginAt",
+                    "createdAt",
+                    "phone",
+                    "emailVerified",
+                    "doctor",
+                    "memberships",
+                    "counts",
+                    "sessions",
+                    "recentActivity",
+                    "notes"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
     "/api/v1/admin/users/{id}/status": {
       "post": {
         "summary": "Suspend or reactivate an account (suspending signs it out everywhere)",
@@ -12313,7 +13035,7 @@
     },
     "/api/v1/admin/users/{id}/reset-mfa": {
       "post": {
-        "summary": "Clear a user’s authenticator so they can set it up again (e.g. lost phone)",
+        "summary": "Clear a user’s authenticator and recovery codes so they can set it up again (e.g. lost phone)",
         "tags": [
           "Admin"
         ],
@@ -12619,6 +13341,171 @@
         }
       }
     },
+    "/api/v1/admin/users/{id}/notes": {
+      "post": {
+        "summary": "Add an internal note to an account (visible to administrators only; notes cannot be edited or deleted)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "author": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "body",
+                    "author",
+                    "createdAt"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/sign-out": {
+      "post": {
+        "summary": "Sign an account out of every device (e.g. a lost phone or suspected compromise)",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "sessionsEnded": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "sessionsEnded"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
     "/api/v1/admin/hospitals": {
       "get": {
         "summary": "Hospitals by verification status",
@@ -12711,6 +13598,81 @@
                       },
                       "createdAt": {
                         "type": "string"
+                      },
+                      "registry": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "facilityCode": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string"
+                          },
+                          "lga": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "ownership": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "facilityLevel": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "operationalStatus": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "registrationStatus": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "phone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "email": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "source": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "facilityCode",
+                          "name",
+                          "state",
+                          "lga",
+                          "ownership",
+                          "facilityLevel",
+                          "operationalStatus",
+                          "registrationStatus",
+                          "phone",
+                          "email",
+                          "source"
+                        ]
                       }
                     },
                     "required": [
@@ -12721,7 +13683,8 @@
                       "state",
                       "verificationStatus",
                       "documentIds",
-                      "createdAt"
+                      "createdAt",
+                      "registry"
                     ]
                   }
                 }
@@ -12805,6 +13768,94 @@
                   },
                   "required": [
                     "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/hospitals/{id}/close": {
+      "post": {
+        "summary": "Close a hospital’s SmartDoc account (e.g. fraud or a closure request). Every doctor and administrator loses access through it.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "doctorsRemoved": {
+                      "type": "number"
+                    },
+                    "adminAccountsClosed": {
+                      "type": "number"
+                    },
+                    "requeued": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "doctorsRemoved",
+                    "adminAccountsClosed",
+                    "requeued"
                   ]
                 }
               }
@@ -13417,562 +14468,6 @@
         "responses": {
           "200": {
             "description": "Success"
-          },
-          "400": {
-            "description": "Validation error"
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Not allowed"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/users/{id}": {
-      "get": {
-        "summary": "One account in detail: memberships, activity counts, live sessions, recent actions and internal notes (no clinical content)",
-        "tags": [
-          "Admin"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "email": {
-                      "type": "string"
-                    },
-                    "firstName": {
-                      "type": "string"
-                    },
-                    "lastName": {
-                      "type": "string"
-                    },
-                    "role": {
-                      "type": "string",
-                      "enum": [
-                        "PATIENT",
-                        "DOCTOR",
-                        "HOSPITAL",
-                        "ADMIN",
-                        "SUPER_ADMIN"
-                      ]
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "PENDING",
-                        "ACTIVE",
-                        "SUSPENDED",
-                        "DEACTIVATED"
-                      ]
-                    },
-                    "mfaEnabled": {
-                      "type": "boolean"
-                    },
-                    "lastLoginAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "createdAt": {
-                      "type": "string"
-                    },
-                    "phone": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "emailVerified": {
-                      "type": "boolean"
-                    },
-                    "doctor": {
-                      "type": [
-                        "object",
-                        "null"
-                      ],
-                      "properties": {
-                        "mdcnLicenseNumber": {
-                          "type": "string"
-                        },
-                        "specialty": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "verificationStatus": {
-                          "type": "string",
-                          "enum": [
-                            "PENDING",
-                            "VERIFIED",
-                            "REJECTED"
-                          ]
-                        },
-                        "onDuty": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "mdcnLicenseNumber",
-                        "specialty",
-                        "verificationStatus",
-                        "onDuty"
-                      ]
-                    },
-                    "memberships": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "hospitalId": {
-                            "type": "string"
-                          },
-                          "hospital": {
-                            "type": "string"
-                          },
-                          "role": {
-                            "type": "string",
-                            "enum": [
-                              "ADMIN",
-                              "DOCTOR"
-                            ]
-                          },
-                          "active": {
-                            "type": "boolean"
-                          }
-                        },
-                        "required": [
-                          "hospitalId",
-                          "hospital",
-                          "role",
-                          "active"
-                        ]
-                      }
-                    },
-                    "counts": {
-                      "type": "object",
-                      "properties": {
-                        "consultationsAsPatient": {
-                          "type": "number"
-                        },
-                        "consultationsAsDoctor": {
-                          "type": "number"
-                        },
-                        "prescriptionsIssued": {
-                          "type": "number"
-                        },
-                        "payments": {
-                          "type": "number"
-                        }
-                      },
-                      "required": [
-                        "consultationsAsPatient",
-                        "consultationsAsDoctor",
-                        "prescriptionsIssued",
-                        "payments"
-                      ]
-                    },
-                    "sessions": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "userAgent": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "ip": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "startedAt": {
-                            "type": "string"
-                          },
-                          "expiresAt": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "userAgent",
-                          "ip",
-                          "startedAt",
-                          "expiresAt"
-                        ]
-                      }
-                    },
-                    "recentActivity": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "action": {
-                            "type": "string"
-                          },
-                          "resourceType": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "ip": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "at": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "action",
-                          "resourceType",
-                          "ip",
-                          "at"
-                        ]
-                      }
-                    },
-                    "notes": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "body": {
-                            "type": "string"
-                          },
-                          "author": {
-                            "type": "string"
-                          },
-                          "createdAt": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "body",
-                          "author",
-                          "createdAt"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "email",
-                    "firstName",
-                    "lastName",
-                    "role",
-                    "status",
-                    "mfaEnabled",
-                    "lastLoginAt",
-                    "createdAt",
-                    "phone",
-                    "emailVerified",
-                    "doctor",
-                    "memberships",
-                    "counts",
-                    "sessions",
-                    "recentActivity",
-                    "notes"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error"
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Not allowed"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/users/{id}/notes": {
-      "post": {
-        "summary": "Add an internal note to an account (visible to administrators only; notes cannot be edited or deleted)",
-        "tags": [
-          "Admin"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "body": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 2000
-                  }
-                },
-                "required": [
-                  "body"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "body": {
-                      "type": "string"
-                    },
-                    "author": {
-                      "type": "string"
-                    },
-                    "createdAt": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "body",
-                    "author",
-                    "createdAt"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error"
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Not allowed"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/users/{id}/sign-out": {
-      "post": {
-        "summary": "Sign an account out of every device (e.g. a lost phone or suspected compromise)",
-        "tags": [
-          "Admin"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "reason": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 500
-                  }
-                },
-                "required": [
-                  "reason"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "sessionsEnded": {
-                      "type": "number"
-                    }
-                  },
-                  "required": [
-                    "ok",
-                    "sessionsEnded"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error"
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Not allowed"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/hospitals/{id}/close": {
-      "post": {
-        "summary": "Close a hospital’s SmartDoc account (e.g. fraud or a closure request). Every doctor and administrator loses access through it.",
-        "tags": [
-          "Admin"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "reason": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 500
-                  }
-                },
-                "required": [
-                  "reason"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "doctorsRemoved": {
-                      "type": "number"
-                    },
-                    "adminAccountsClosed": {
-                      "type": "number"
-                    },
-                    "requeued": {
-                      "type": "number"
-                    }
-                  },
-                  "required": [
-                    "ok",
-                    "doctorsRemoved",
-                    "adminAccountsClosed",
-                    "requeued"
-                  ]
-                }
-              }
-            }
           },
           "400": {
             "description": "Validation error"
@@ -20164,6 +20659,705 @@
         }
       }
     },
+    "/api/v1/admin/support/metrics": {
+      "get": {
+        "summary": "Support desk performance: volume, response and resolution times (p50/p90), SLA, reopen rate, satisfaction, by category and agent, backlog age",
+        "tags": [
+          "Admin support"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "last_7",
+                "last_30",
+                "last_90",
+                "month",
+                "quarter",
+                "year",
+                "custom"
+              ],
+              "default": "last_30"
+            },
+            "required": false,
+            "name": "period",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": false,
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "none",
+                "previous_period",
+                "previous_year"
+              ],
+              "default": "previous_period"
+            },
+            "required": false,
+            "name": "compare",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "day",
+                "week",
+                "month"
+              ],
+              "default": "auto"
+            },
+            "required": false,
+            "name": "groupBy",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "range": {
+                      "type": "object",
+                      "properties": {
+                        "period": {
+                          "type": "string",
+                          "enum": [
+                            "today",
+                            "last_7",
+                            "last_30",
+                            "last_90",
+                            "month",
+                            "quarter",
+                            "year",
+                            "custom"
+                          ]
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        },
+                        "days": {
+                          "type": "number"
+                        },
+                        "groupBy": {
+                          "type": "string",
+                          "enum": [
+                            "day",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "compare": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "previous_period",
+                            "previous_year"
+                          ]
+                        },
+                        "previousFrom": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "previousTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tz": {
+                          "type": "string",
+                          "enum": [
+                            "Africa/Lagos"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "period",
+                        "from",
+                        "to",
+                        "days",
+                        "groupBy",
+                        "compare",
+                        "previousFrom",
+                        "previousTo",
+                        "tz"
+                      ]
+                    },
+                    "totals": {
+                      "type": "object",
+                      "properties": {
+                        "opened": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "resolved": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "slaBreachedPct": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "reopenRatePct": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "csatAverage": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "csatResponses": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        },
+                        "contactFormSharePct": {
+                          "type": "object",
+                          "properties": {
+                            "current": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "previous": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "change": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "changePct": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "current",
+                            "previous",
+                            "change",
+                            "changePct"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "opened",
+                        "resolved",
+                        "slaBreachedPct",
+                        "reopenRatePct",
+                        "csatAverage",
+                        "csatResponses",
+                        "contactFormSharePct"
+                      ]
+                    },
+                    "firstResponseHours": {
+                      "type": "object",
+                      "properties": {
+                        "n": {
+                          "type": "number"
+                        },
+                        "avg": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "p50": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "p90": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "n",
+                        "avg",
+                        "p50",
+                        "p90"
+                      ]
+                    },
+                    "resolutionHours": {
+                      "type": "object",
+                      "properties": {
+                        "n": {
+                          "type": "number"
+                        },
+                        "avg": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "p50": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "p90": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "n",
+                        "avg",
+                        "p50",
+                        "p90"
+                      ]
+                    },
+                    "targets": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "firstResponse": {
+                            "type": "number"
+                          },
+                          "resolution": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "firstResponse",
+                          "resolution"
+                        ]
+                      }
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "bucket": {
+                            "type": "string"
+                          },
+                          "opened": {
+                            "type": "number"
+                          },
+                          "resolved": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "bucket",
+                          "opened",
+                          "resolved"
+                        ]
+                      }
+                    },
+                    "byCategory": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "opened": {
+                            "type": "number"
+                          },
+                          "resolved": {
+                            "type": "number"
+                          },
+                          "breached": {
+                            "type": "number"
+                          },
+                          "medianFirstResponseHours": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "csatAverage": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "opened",
+                          "resolved",
+                          "breached",
+                          "medianFirstResponseHours",
+                          "csatAverage",
+                          "label"
+                        ]
+                      }
+                    },
+                    "byAgent": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "opened": {
+                            "type": "number"
+                          },
+                          "resolved": {
+                            "type": "number"
+                          },
+                          "breached": {
+                            "type": "number"
+                          },
+                          "medianFirstResponseHours": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "csatAverage": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "opened",
+                          "resolved",
+                          "breached",
+                          "medianFirstResponseHours",
+                          "csatAverage",
+                          "name"
+                        ]
+                      }
+                    },
+                    "backlog": {
+                      "type": "object",
+                      "properties": {
+                        "open": {
+                          "type": "number"
+                        },
+                        "waitingOnRequester": {
+                          "type": "number"
+                        },
+                        "urgent": {
+                          "type": "number"
+                        },
+                        "buckets": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label",
+                              "count"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "open",
+                        "waitingOnRequester",
+                        "urgent",
+                        "buckets"
+                      ]
+                    },
+                    "csatDistribution": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rating": {
+                            "type": "number"
+                          },
+                          "count": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "rating",
+                          "count"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "range",
+                    "totals",
+                    "firstResponseHours",
+                    "resolutionHours",
+                    "targets",
+                    "series",
+                    "byCategory",
+                    "byAgent",
+                    "backlog",
+                    "csatDistribution"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
     "/api/v1/admin/support/tickets": {
       "get": {
         "summary": "Support queue with views, filters, SLA badges and counts per view",
@@ -20566,6 +21760,114 @@
                     "items",
                     "total",
                     "counts"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/support/tickets/bulk": {
+      "post": {
+        "summary": "Assign, prioritise or close up to 100 tickets at once",
+        "tags": [
+          "Admin support"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ticketIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "minItems": 1,
+                    "maxItems": 100
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "assign",
+                      "unassign",
+                      "close",
+                      "resolve",
+                      "priority"
+                    ]
+                  },
+                  "assignedToId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "priority": {
+                    "type": "string",
+                    "enum": [
+                      "LOW",
+                      "NORMAL",
+                      "HIGH",
+                      "URGENT"
+                    ]
+                  }
+                },
+                "required": [
+                  "ticketIds",
+                  "action"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "updated": {
+                      "type": "number"
+                    },
+                    "skipped": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reason"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "updated",
+                    "skipped"
                   ]
                 }
               }
@@ -22986,114 +24288,6 @@
         }
       }
     },
-    "/api/v1/admin/support/tickets/bulk": {
-      "post": {
-        "summary": "Assign, prioritise or close up to 100 tickets at once",
-        "tags": [
-          "Admin support"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "ticketIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "minItems": 1,
-                    "maxItems": 100
-                  },
-                  "action": {
-                    "type": "string",
-                    "enum": [
-                      "assign",
-                      "unassign",
-                      "close",
-                      "resolve",
-                      "priority"
-                    ]
-                  },
-                  "assignedToId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "priority": {
-                    "type": "string",
-                    "enum": [
-                      "LOW",
-                      "NORMAL",
-                      "HIGH",
-                      "URGENT"
-                    ]
-                  }
-                },
-                "required": [
-                  "ticketIds",
-                  "action"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "updated": {
-                      "type": "number"
-                    },
-                    "skipped": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "reason": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "reason"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "updated",
-                    "skipped"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error"
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Not allowed"
-          }
-        }
-      }
-    },
     "/api/v1/admin/support/agents": {
       "get": {
         "summary": "People who can be assigned tickets, with their open load",
@@ -23667,705 +24861,6 @@
                     "id",
                     "title",
                     "body"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error"
-          },
-          "401": {
-            "description": "Not signed in"
-          },
-          "403": {
-            "description": "Not allowed"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/support/metrics": {
-      "get": {
-        "summary": "Support desk performance: volume, response and resolution times (p50/p90), SLA, reopen rate, satisfaction, by category and agent, backlog age",
-        "tags": [
-          "Admin support"
-        ],
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "today",
-                "last_7",
-                "last_30",
-                "last_90",
-                "month",
-                "quarter",
-                "year",
-                "custom"
-              ],
-              "default": "last_30"
-            },
-            "required": false,
-            "name": "period",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date"
-            },
-            "required": false,
-            "name": "from",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date"
-            },
-            "required": false,
-            "name": "to",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "none",
-                "previous_period",
-                "previous_year"
-              ],
-              "default": "previous_period"
-            },
-            "required": false,
-            "name": "compare",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "auto",
-                "day",
-                "week",
-                "month"
-              ],
-              "default": "auto"
-            },
-            "required": false,
-            "name": "groupBy",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "range": {
-                      "type": "object",
-                      "properties": {
-                        "period": {
-                          "type": "string",
-                          "enum": [
-                            "today",
-                            "last_7",
-                            "last_30",
-                            "last_90",
-                            "month",
-                            "quarter",
-                            "year",
-                            "custom"
-                          ]
-                        },
-                        "from": {
-                          "type": "string"
-                        },
-                        "to": {
-                          "type": "string"
-                        },
-                        "days": {
-                          "type": "number"
-                        },
-                        "groupBy": {
-                          "type": "string",
-                          "enum": [
-                            "day",
-                            "week",
-                            "month"
-                          ]
-                        },
-                        "compare": {
-                          "type": "string",
-                          "enum": [
-                            "none",
-                            "previous_period",
-                            "previous_year"
-                          ]
-                        },
-                        "previousFrom": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "previousTo": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "tz": {
-                          "type": "string",
-                          "enum": [
-                            "Africa/Lagos"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "period",
-                        "from",
-                        "to",
-                        "days",
-                        "groupBy",
-                        "compare",
-                        "previousFrom",
-                        "previousTo",
-                        "tz"
-                      ]
-                    },
-                    "totals": {
-                      "type": "object",
-                      "properties": {
-                        "opened": {
-                          "type": "object",
-                          "properties": {
-                            "current": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "previous": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "change": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "changePct": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "current",
-                            "previous",
-                            "change",
-                            "changePct"
-                          ]
-                        },
-                        "resolved": {
-                          "type": "object",
-                          "properties": {
-                            "current": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "previous": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "change": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "changePct": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "current",
-                            "previous",
-                            "change",
-                            "changePct"
-                          ]
-                        },
-                        "slaBreachedPct": {
-                          "type": "object",
-                          "properties": {
-                            "current": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "previous": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "change": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "changePct": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "current",
-                            "previous",
-                            "change",
-                            "changePct"
-                          ]
-                        },
-                        "reopenRatePct": {
-                          "type": "object",
-                          "properties": {
-                            "current": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "previous": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "change": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "changePct": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "current",
-                            "previous",
-                            "change",
-                            "changePct"
-                          ]
-                        },
-                        "csatAverage": {
-                          "type": "object",
-                          "properties": {
-                            "current": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "previous": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "change": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "changePct": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "current",
-                            "previous",
-                            "change",
-                            "changePct"
-                          ]
-                        },
-                        "csatResponses": {
-                          "type": "object",
-                          "properties": {
-                            "current": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "previous": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "change": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "changePct": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "current",
-                            "previous",
-                            "change",
-                            "changePct"
-                          ]
-                        },
-                        "contactFormSharePct": {
-                          "type": "object",
-                          "properties": {
-                            "current": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "previous": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "change": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            },
-                            "changePct": {
-                              "type": [
-                                "number",
-                                "null"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "current",
-                            "previous",
-                            "change",
-                            "changePct"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "opened",
-                        "resolved",
-                        "slaBreachedPct",
-                        "reopenRatePct",
-                        "csatAverage",
-                        "csatResponses",
-                        "contactFormSharePct"
-                      ]
-                    },
-                    "firstResponseHours": {
-                      "type": "object",
-                      "properties": {
-                        "n": {
-                          "type": "number"
-                        },
-                        "avg": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        },
-                        "p50": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        },
-                        "p90": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "n",
-                        "avg",
-                        "p50",
-                        "p90"
-                      ]
-                    },
-                    "resolutionHours": {
-                      "type": "object",
-                      "properties": {
-                        "n": {
-                          "type": "number"
-                        },
-                        "avg": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        },
-                        "p50": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        },
-                        "p90": {
-                          "type": [
-                            "number",
-                            "null"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "n",
-                        "avg",
-                        "p50",
-                        "p90"
-                      ]
-                    },
-                    "targets": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "object",
-                        "properties": {
-                          "firstResponse": {
-                            "type": "number"
-                          },
-                          "resolution": {
-                            "type": "number"
-                          }
-                        },
-                        "required": [
-                          "firstResponse",
-                          "resolution"
-                        ]
-                      }
-                    },
-                    "series": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "bucket": {
-                            "type": "string"
-                          },
-                          "opened": {
-                            "type": "number"
-                          },
-                          "resolved": {
-                            "type": "number"
-                          }
-                        },
-                        "required": [
-                          "bucket",
-                          "opened",
-                          "resolved"
-                        ]
-                      }
-                    },
-                    "byCategory": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "key": {
-                            "type": "string"
-                          },
-                          "opened": {
-                            "type": "number"
-                          },
-                          "resolved": {
-                            "type": "number"
-                          },
-                          "breached": {
-                            "type": "number"
-                          },
-                          "medianFirstResponseHours": {
-                            "type": [
-                              "number",
-                              "null"
-                            ]
-                          },
-                          "csatAverage": {
-                            "type": [
-                              "number",
-                              "null"
-                            ]
-                          },
-                          "label": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "key",
-                          "opened",
-                          "resolved",
-                          "breached",
-                          "medianFirstResponseHours",
-                          "csatAverage",
-                          "label"
-                        ]
-                      }
-                    },
-                    "byAgent": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "key": {
-                            "type": "string"
-                          },
-                          "opened": {
-                            "type": "number"
-                          },
-                          "resolved": {
-                            "type": "number"
-                          },
-                          "breached": {
-                            "type": "number"
-                          },
-                          "medianFirstResponseHours": {
-                            "type": [
-                              "number",
-                              "null"
-                            ]
-                          },
-                          "csatAverage": {
-                            "type": [
-                              "number",
-                              "null"
-                            ]
-                          },
-                          "name": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "key",
-                          "opened",
-                          "resolved",
-                          "breached",
-                          "medianFirstResponseHours",
-                          "csatAverage",
-                          "name"
-                        ]
-                      }
-                    },
-                    "backlog": {
-                      "type": "object",
-                      "properties": {
-                        "open": {
-                          "type": "number"
-                        },
-                        "waitingOnRequester": {
-                          "type": "number"
-                        },
-                        "urgent": {
-                          "type": "number"
-                        },
-                        "buckets": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string"
-                              },
-                              "label": {
-                                "type": "string"
-                              },
-                              "count": {
-                                "type": "number"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "label",
-                              "count"
-                            ]
-                          }
-                        }
-                      },
-                      "required": [
-                        "open",
-                        "waitingOnRequester",
-                        "urgent",
-                        "buckets"
-                      ]
-                    },
-                    "csatDistribution": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "rating": {
-                            "type": "number"
-                          },
-                          "count": {
-                            "type": "number"
-                          }
-                        },
-                        "required": [
-                          "rating",
-                          "count"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "range",
-                    "totals",
-                    "firstResponseHours",
-                    "resolutionHours",
-                    "targets",
-                    "series",
-                    "byCategory",
-                    "byAgent",
-                    "backlog",
-                    "csatDistribution"
                   ]
                 }
               }
@@ -25788,6 +26283,259 @@
                     "noResults",
                     "leastHelpful",
                     "mostRead"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/facilities": {
+      "get": {
+        "summary": "Search the national health facility registry by name or facility code (hospitals register as one of these)",
+        "tags": [
+          "Facility registry"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 120
+            },
+            "required": true,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "required": false,
+            "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25,
+              "default": 10
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "facilityCode": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      },
+                      "lga": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "ownership": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "facilityLevel": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "available": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "facilityCode",
+                      "name",
+                      "state",
+                      "lga",
+                      "ownership",
+                      "facilityLevel",
+                      "available"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/facility-registry": {
+      "get": {
+        "summary": "How many registry facilities are loaded, how many have SmartDoc accounts, and when it was last imported",
+        "tags": [
+          "Admin",
+          "Facility registry"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "number"
+                    },
+                    "claimed": {
+                      "type": "number"
+                    },
+                    "lastImportAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "byState": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string"
+                          },
+                          "facilities": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "facilities"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "total",
+                    "claimed",
+                    "lastImportAt",
+                    "byState"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/facility-registry/import": {
+      "post": {
+        "summary": "Import or refresh the registry from an HFR export (CSV or Excel). Facilities are matched by facility code; existing ones are updated.",
+        "tags": [
+          "Admin",
+          "Facility registry"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "created": {
+                      "type": "number"
+                    },
+                    "updated": {
+                      "type": "number"
+                    },
+                    "skippedCount": {
+                      "type": "number"
+                    },
+                    "skipped": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "row": {
+                            "type": "number"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "row",
+                          "reason"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "created",
+                    "updated",
+                    "skippedCount",
+                    "skipped"
                   ]
                 }
               }

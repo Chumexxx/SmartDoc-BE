@@ -23,6 +23,9 @@ This repository is the backend. It is one of three:
 - [How a consultation flows](#how-a-consultation-flows)
 - [Who can see a patient's record](#who-can-see-a-patients-record)
 - [Admin console and analytics](#admin-console-and-analytics)
+- [Recording calls](#recording-calls)
+- [Talking to the AI by voice](#talking-to-the-ai-by-voice)
+- [Logging and error reporting](#logging-and-error-reporting)
 - [Audit trail](#audit-trail)
 - [Security model](#security-model)
 - [Project layout](#project-layout)
@@ -79,8 +82,10 @@ Every variable is documented in [`.env.example`](.env.example). The app runs wit
 | `ANTHROPIC_API_KEY` | A built-in mock assistant with the same contract (it triages "chest pain" as RED, and so on) |
 | `PAYSTACK_SECRET_KEY` | A development-only "complete payment" link |
 | `LIVEKIT_*` | Call endpoints return 503 |
+| `RECORDING_S3_*` | Calls can't be recorded (the apps hide the Record button) |
 | `SMTP_HOST` | Emails, including one-time codes, are printed to the console |
 | `SMS_PROVIDER=console` | SMS alerts are printed to the console |
+| `STT_PROVIDER` / `TTS_PROVIDER` / `SPITCH_API_KEY` | Voice notes are kept for doctors but not transcribed, and replies are read by the device's own voice. See [Talking to the AI by voice](#talking-to-the-ai-by-voice) |
 | `STORAGE_DRIVER=local` | Encrypted files go to a private local folder instead of S3 |
 
 Other settings worth knowing about:
@@ -88,6 +93,7 @@ Other settings worth knowing about:
 - `CARE_ACCESS_DAYS` (default 30) sets how long doctors keep access to a patient's record after a consultation closes. See [Who can see a patient's record](#who-can-see-a-patients-record).
 - `ADMIN_IP_ALLOWLIST` limits `/api/v1/admin/*` to the listed IPs.
 - `AI_MODEL` selects the Claude model.
+- `LOG_LEVEL`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` and `RELEASE` control logging and error reporting. See [Logging and error reporting](#logging-and-error-reporting).
 
 ## Scripts
 
@@ -181,6 +187,54 @@ Everything under `/api/v1/admin/*` requires the `ADMIN` or `SUPER_ADMIN` role, t
 | `export?table=` | Any table as CSV. Exports are audited, and cells are protected against spreadsheet formula injection |
 
 Sections are cached for 60 seconds. They return aggregates only; no patient can be identified from them.
+
+## Recording calls
+
+Calls are recorded only when **both** people agree, during the call:
+
+1. Either the doctor or the patient taps **Record call** (`POST /clinical/calls/:id/recording`). Asking counts as their consent.
+2. The other person sees "Record this call?" and chooses **Allow recording** or **Don't record** (`POST …/recording/respond`). Nothing is recorded before that. Both consents are stored with their time.
+3. A notice in the chat says the call is being recorded, and a red "Recording" indicator shows in the call. Either person can stop it (`POST …/recording/stop`); ending the call stops it too.
+4. LiveKit records the room (audio only for voice calls) as MP4 to an S3-compatible bucket. When it finishes, LiveKit calls the webhook (`POST /api/v1/calls/livekit/webhook`, signature checked). SmartDoc downloads the file, stores it encrypted like all other media, posts it in the consultation, and deletes the bucket copy.
+5. The recording is consultation media: the patient, their doctor and hospitals with the patient's consent can play it, through short-lived signed links, and every playback is audited. Requests, consents, declines, starts, stops and saves are all in the audit trail.
+
+**Setup:** set `RECORDING_S3_BUCKET`, `RECORDING_S3_ACCESS_KEY`, `RECORDING_S3_SECRET` (plus `RECORDING_S3_REGION`, and `RECORDING_S3_ENDPOINT` for R2, Spaces or MinIO), and in the LiveKit project add a webhook pointing at `{API_PUBLIC_URL}/api/v1/calls/livekit/webhook`. Recordings are downloaded into memory before encryption, so very long video calls need a server with enough memory.
+
+## Talking to the AI by voice
+
+Patients who can't type, or would rather not, can speak to the assistant and hear its answers.
+
+1. **Speaking.** The patient records a voice note in the chat. With `STT_PROVIDER=spitch` it is transcribed in the consultation's language (Nigerian English, Pidgin, Yoruba, Hausa or Igbo), the transcript is stored encrypted next to the recording, and the AI answers what was said. If transcription is off or fails, nothing is lost: the voice note is kept for the doctor, and the AI asks the patient to type a short summary.
+2. **Listening.** Every assistant and doctor reply has a **Listen** button, and patients can switch on **Read replies aloud** so each new answer plays automatically. With `TTS_PROVIDER=spitch` the server reads the reply in a natural Nigerian voice for that language (`POST /encounters/:id/messages/:messageId/speech`). The audio is generated once, stored encrypted like any other media, served through a short-lived signed link, and each playback is audited. Without a provider the endpoint answers `503 SPEECH_UNAVAILABLE`, and the apps fall back to the device's own voice. Where the device has no voice for Yoruba, Hausa or Igbo, the app says so rather than reading the text with an English voice.
+3. **Capabilities.** `GET /encounters/voice` tells the apps which of the two is switched on, so they show the right hint.
+
+[Spitch](https://spitch.app) is used because it is built for Nigerian languages. It is behind small adapters (`src/integrations/stt.client.ts`, `tts.client.ts`), so another provider can be added without touching the rest of the app. Speech quality in Yoruba, Hausa, Igbo and Pidgin should be checked by native speakers before launch.
+
+**Voice notes on iPhones.** The web app records voice notes as AAC (MP4) where the browser supports it, because iPhones can't play WebM. Older browsers that can only record WebM still work, but those notes won't play on an iPhone.
+
+## Logging and error reporting
+
+**Logs.** [pino](https://getpino.io) writes structured logs:
+
+| Environment | Default level | Format |
+|---|---|---|
+| Development | `debug` | Readable colour output |
+| Production | `info` | One JSON line per event, ready for any log platform (Better Stack, Datadog, Grafana Loki, CloudWatch) |
+| Tests | `silent` | None. Set `LOG_LEVEL=info` to debug a test run |
+
+Every request gets an id. It is returned in the `X-Request-Id` header, written on the access-log line, and included in every 500 response. A user who reports an error can quote it, and that leads straight to the log line and the Sentry event. A valid incoming `X-Request-Id` (from a proxy or load balancer) is kept. Access lines also carry the user id and role, the status code and the response time, and use `warn` for 4xx responses and `error` for 5xx.
+
+Health data never reaches the logs. Request bodies are not logged, URLs are logged without their query string (signed file links carry signatures), and passwords, tokens, one-time codes, message text and transcripts are redacted wherever they appear in a log object.
+
+**Error reporting.** Set `SENTRY_DSN` in staging and production. Reported events are:
+
+- unexpected errors in requests, that is anything that becomes a 500. Expected outcomes (validation errors, 4xx responses) are not reported;
+- failed background jobs (handoff SLA sweep, support sweep), tagged with the job name;
+- crashes: an unhandled rejection or uncaught exception is logged as `fatal`, reported and flushed, and then the process exits so your process manager restarts it cleanly.
+
+Events are scrubbed before they leave the server: no request bodies, cookies, query strings, auth or support-token headers, stack-frame variables, database query values or AI prompts. The user is identified by id and role only. Set `RELEASE` to the git SHA so each error shows the release it came from, and `SENTRY_ENVIRONMENT=staging` on staging.
+
+The web and mobile apps report their own errors to Sentry too. See their READMEs (`VITE_SENTRY_DSN`, `EXPO_PUBLIC_SENTRY_DSN`).
 
 ## Audit trail
 

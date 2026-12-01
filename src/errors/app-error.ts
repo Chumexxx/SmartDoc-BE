@@ -20,4 +20,5 @@ export const forbidden = (message = 'You do not have permission to do this') => 
 // For resources the caller may not know exist, prefer 404 over 403 so we don't confirm existence.
 export const notFound = (what = 'Resource') => new AppError(404, 'NOT_FOUND', `${what} not found`);
 export const conflict = (message: string) => new AppError(409, 'CONFLICT', message);
+export const unavailable = (code: string, message: string) => new AppError(503, code, message);
 export const tooMany = (message = 'Too many attempts. Please try again later.') => new AppError(429, 'RATE_LIMITED', message);

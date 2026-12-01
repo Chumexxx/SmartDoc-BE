@@ -15,6 +15,10 @@ export const clinicalRepository = {
     prisma.handoff.findMany({
       where: { status: { in: ['PENDING', 'ESCALATED'] }, OR: [{ targetHospitalId: null }, { targetHospitalId: { in: hospitalIds } }] },
       include: { encounter: { include: { patient: { include: { patientProfile: { select: { dateOfBirth: true, sex: true } } } } } } },
+      // Most severe first (the enum is declared RED, ORANGE, YELLOW, GREEN), then earliest deadline, so emergencies
+      // always make the cut when more than 100 cases are waiting. Without an order, a new emergency could be left out
+      // of every doctor's queue.
+      orderBy: [{ triageLevel: 'asc' }, { slaDeadline: 'asc' }],
       take: 100,
     }),
 
@@ -41,6 +45,8 @@ export const clinicalRepository = {
   callWithEncounter: (id: string) => prisma.call.findUnique({ where: { id }, include: { encounter: true } }),
   markCallAnswered: (id: string) => prisma.call.update({ where: { id }, data: { answeredAt: new Date() } }),
   markCallEnded: (id: string) => prisma.call.update({ where: { id }, data: { endedAt: new Date() } }),
+  updateCall: (id: string, data: Prisma.CallUncheckedUpdateInput) => prisma.call.update({ where: { id }, data }),
+  callByRecording: (recordingEgressId: string) => prisma.call.findUnique({ where: { recordingEgressId }, include: { encounter: true } }),
 
   /** Patients reachable through any of the given routes (each one is a lawful basis; see policies). */
   patientsReachable: (filter: Prisma.UserWhereInput, consentHospitals: string[]) =>

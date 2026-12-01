@@ -128,6 +128,11 @@ export const sendAttachment = {
   body: z.object({ kind: z.enum(['voice', 'image', 'video']), durationSec: z.coerce.number().int().min(0).max(600).optional(), idempotencyKey: z.string().min(8).max(100).optional() }),
   response: sendResultDto,
 };
+export const voiceCapabilities = { response: z.object({ transcription: z.boolean(), speech: z.boolean() }) };
+export const messageSpeech = {
+  params: z.object({ id: z.uuid(), messageId: z.uuid() }),
+  response: z.object({ url: z.string(), expiresAt: z.string() }),
+};
 export const markRead = { params: idParam, response: z.object({ ok: z.literal(true) }) };
 export const requestDoctorContract = { params: idParam, response: z.object({ ok: z.literal(true) }) };
 export const closeEncounter = { params: idParam, body: z.object({ reason: z.string().trim().max(300).optional() }).strict(), response: z.object({ ok: z.literal(true) }) };

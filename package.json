@@ -21,12 +21,15 @@
     "db:generate": "prisma generate",
     "db:seed": "tsx src/scripts/seed.ts",
     "openapi:write": "tsx src/scripts/writeOpenApi.ts",
-    "superadmin:create": "tsx src/scripts/createSuperAdmin.ts"
+    "superadmin:create": "tsx src/scripts/createSuperAdmin.ts",
+    "registry:import": "tsx src/scripts/importFacilityRegistry.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
     "@asteasolutions/zod-to-openapi": "^9.1.0",
+    "@aws-sdk/client-s3": "^3.1182.0",
     "@prisma/client": "^6.19.3",
+    "@sentry/node": "^11.21.0",
     "argon2": "^0.45.2",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",

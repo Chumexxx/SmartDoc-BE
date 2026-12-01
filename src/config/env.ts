@@ -41,11 +41,22 @@ const schema = z.object({
   ANTHROPIC_API_KEY: z.string().default(''),
   AI_MODEL: z.string().default('claude-opus-5-5'),
 
-  STT_PROVIDER: z.enum(['none']).default('none'),
+  // Voice: patients can talk to the AI (speech-to-text) and hear its answers (text-to-speech) in their language.
+  STT_PROVIDER: z.enum(['none', 'spitch']).default('none'),
+  TTS_PROVIDER: z.enum(['none', 'spitch']).default('none'),
+  SPITCH_API_KEY: z.string().default(''),
 
   LIVEKIT_URL: z.string().default(''),
   LIVEKIT_API_KEY: z.string().default(''),
   LIVEKIT_API_SECRET: z.string().default(''),
+  // Call recording (opt-in, both people must agree). LiveKit writes the recording to this S3-compatible bucket;
+  // SmartDoc then moves it into its own encrypted storage and deletes the bucket copy. Empty = recording off.
+  RECORDING_S3_BUCKET: z.string().default(''),
+  RECORDING_S3_REGION: z.string().default('auto'),
+  /** For S3-compatible services (Cloudflare R2, DigitalOcean Spaces, MinIO). Empty = AWS S3. */
+  RECORDING_S3_ENDPOINT: z.string().default(''),
+  RECORDING_S3_ACCESS_KEY: z.string().default(''),
+  RECORDING_S3_SECRET: z.string().default(''),
 
   PAYSTACK_SECRET_KEY: z.string().default(''),
   DEFAULT_CONSULTATION_FEE_KOBO: z.coerce.number().int().positive().default(500000),
@@ -64,6 +75,17 @@ const schema = z.object({
 
   STORAGE_DRIVER: z.enum(['local']).default('local'),
   STORAGE_LOCAL_DIR: z.string().default('./storage'),
+
+  // Logging and error reporting
+  /** trace | debug | info | warn | error | fatal | silent. Default: debug in development, info in production, silent in tests. */
+  LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent']).optional(),
+  /** Sentry project DSN. Empty = error reporting off (development). Set it in production and staging. */
+  SENTRY_DSN: z.string().url().optional().or(z.literal('').transform(() => undefined)),
+  SENTRY_ENVIRONMENT: z.string().optional(),
+  /** Share of requests traced for performance (0 to 1). Errors are always reported. */
+  SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0),
+  /** Build or git SHA, so errors show which release they came from. */
+  RELEASE: z.string().optional(),
 });
 
 const parsed = schema.safeParse(process.env);

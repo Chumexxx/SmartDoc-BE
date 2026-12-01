@@ -249,6 +249,36 @@ model Hospital {
   documents    Attachment[]         @relation("HospitalDocuments")
   appointments Appointment[]
   patients     PatientProfile[]
+
+  /// The national registry facility this account was registered as (one SmartDoc account per facility). Released when
+  /// the hospital closes, so the real facility can register again.
+  registryEntryId String?                @unique @db.Uuid
+  registryEntry   FacilityRegistryEntry? @relation(fields: [registryEntryId], references: [id])
+}
+
+/// Nigeria's Health Facility Registry (Master Facility List), imported by SmartDoc admins. Hospitals can only register as a
+/// facility listed here, which stops anyone registering a hospital that doesn't exist.
+model FacilityRegistryEntry {
+  id                 String    @id @default(uuid()) @db.Uuid
+  /// The registry's facility code (built from state, LGA, ownership, level and a serial number)
+  facilityCode       String    @unique
+  name               String
+  state              String
+  lga                String?
+  ownership          String?
+  facilityLevel      String?
+  operationalStatus  String?
+  registrationStatus String?
+  /// Official contacts from the registry: the facility is told when someone registers it on SmartDoc
+  phone              String?
+  email              String?
+  address            String?
+  source             String    @default("HFR")
+  importedAt         DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  hospital           Hospital?
+
+  @@index([state])
 }
 
 enum MembershipRole {
@@ -429,7 +459,10 @@ model Message {
   bodyEnc        String?
   transcriptEnc  String?
   attachmentId   String?     @unique @db.Uuid
-  attachment     Attachment? @relation(fields: [attachmentId], references: [id])
+  attachment     Attachment? @relation("MessageAttachment", fields: [attachmentId], references: [id])
+  // The message read aloud (AI and doctor replies), generated the first time a patient asks to hear it
+  speechAttachmentId String?     @unique @db.Uuid
+  speech             Attachment? @relation("MessageSpeech", fields: [speechAttachmentId], references: [id], onDelete: SetNull)
   // Client-generated key so offline retries never create duplicates
   idempotencyKey String?
   readAt         DateTime?
@@ -451,7 +484,9 @@ model Attachment {
   sizeBytes   Int
   durationSec Int?
   createdAt   DateTime   @default(now())
-  message     Message?
+  message     Message?   @relation("MessageAttachment")
+  speechFor   Message?   @relation("MessageSpeech")
+  callRecording Call?    @relation("CallRecording")
   supportMessageId String?         @db.Uuid
   supportMessage   SupportMessage? @relation(fields: [supportMessageId], references: [id], onDelete: Cascade)
 }
@@ -527,6 +562,27 @@ model Call {
   startedAt   DateTime  @default(now())
   answeredAt  DateTime?
   endedAt     DateTime?
+
+  // Recording: only with both people's agreement (see calls.service.ts)
+  recordingStatus        CallRecordingStatus @default(OFF)
+  recordingRequestedById String?             @db.Uuid
+  patientConsentAt       DateTime?
+  doctorConsentAt        DateTime?
+  recordingEgressId      String?             @unique
+  recordingStartedAt     DateTime?
+  recordingEndedAt       DateTime?
+  recordingAttachmentId  String?             @unique @db.Uuid
+  recording              Attachment?         @relation("CallRecording", fields: [recordingAttachmentId], references: [id], onDelete: SetNull)
+}
+
+enum CallRecordingStatus {
+  OFF // never asked
+  REQUESTED // one person asked; waiting for the other to agree
+  DECLINED // the other person said no
+  RECORDING
+  PROCESSING // stopped; the file is being saved
+  SAVED
+  FAILED
 }
 
 // ───────────────────────────── Prescriptions, appointments, payments ─────────────────────────────

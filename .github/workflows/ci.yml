@@ -1,0 +1,72 @@
+# Every pull request into main must pass these checks before it can be merged (enforced by branch protection on main).
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, type-check and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Only so the app's config loads when writing the API spec; nothing connects to it.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/unused
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - name: API spec is up to date (web and mobile generate their clients from it)
+        run: |
+          npm run openapi:write
+          git diff --exit-code openapi.json || (echo "::error::openapi.json is out of date. Run 'npm run openapi:write' and commit it." && exit 1)
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: smartdoc
+          POSTGRES_PASSWORD: smartdoc
+          POSTGRES_DB: smartdoc_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U smartdoc -d smartdoc_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # A throwaway CI database (its name must contain "test"; the suite refuses anything else).
+      TEST_DATABASE_URL: postgresql://smartdoc:smartdoc@localhost:5432/smartdoc_test
+      DATABASE_URL: postgresql://smartdoc:smartdoc@localhost:5432/smartdoc_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Migrations apply cleanly to an empty database
+        run: npx prisma migrate deploy
+      - run: npm test

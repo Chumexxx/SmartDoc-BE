@@ -1,13 +1,18 @@
 import type { Encounter, Prisma } from '@prisma/client';
 import { env } from '../config/env.js';
-import { badRequest, forbidden } from '../errors/app-error.js';
+import { badRequest, forbidden, notFound, unavailable } from '../errors/app-error.js';
 import { isEncounterParticipant, loadAccessibleEncounter } from '../security/policies.js';
 import type { AuthContext } from '../middleware/auth.middleware.js';
 import { emitToEncounter } from '../realtime/socket.js';
 import { runIntake } from './ai.service.js';
 import { getStt } from '../integrations/stt.client.js';
+import { getTts } from '../integrations/tts.client.js';
+import { logger } from '../utils/logger.js';
+import { reportError } from '../integrations/sentry.js';
+import { decryptNullable } from '../security/crypto.js';
+import { speakable } from '../rules/speech.rules.js';
 import { requestDoctor } from './handoffs.service.js';
-import { AUDIO_TYPES, IMAGE_TYPES, VIDEO_TYPES, putObject, sniffType } from '../integrations/storage.js';
+import { AUDIO_TYPES, IMAGE_TYPES, VIDEO_TYPES, putObject, signFileUrl, sniffType } from '../integrations/storage.js';
 import { postMessage, systemMessage } from './messages.service.js';
 import { toEncounterSummary, toMessageDto, toTriageDto } from '../dtos/encounters.dto.js';
 import { encountersRepository as repo } from '../repositories/encounters.repository.js';
@@ -113,7 +118,17 @@ export const encountersService = {
     const mimeType = await sniffType(file, input.kind === 'voice' ? AUDIO_TYPES : input.kind === 'video' ? VIDEO_TYPES : IMAGE_TYPES);
     const attachment = await repo.createAttachment({ ownerId: auth.userId, encounterId: e.id, storageKey: await putObject(file.buffer), mimeType, sizeBytes: file.size, durationSec: input.durationSec });
     const isPatient = e.patientId === auth.userId;
-    const transcript = input.kind === 'voice' ? await getStt().transcribe(file.buffer, mimeType, e.language).catch(() => null) : null;
+    const transcript =
+      input.kind === 'voice'
+        ? await getStt()
+            .transcribe(file.buffer, mimeType, e.language)
+            .catch((err: unknown) => {
+              // Never fatal: the voice note is kept, doctors can play it, and the AI asks the patient to type instead.
+              logger.error({ err, encounterId: e.id }, 'Transcription failed');
+              reportError(err, { extra: { feature: 'stt', provider: getStt().name } });
+              return null;
+            })
+        : null;
     const message = await postMessage({
       encounterId: e.id,
       senderType: isPatient ? 'PATIENT' : 'DOCTOR',
@@ -126,6 +141,38 @@ export const encountersService = {
     const result = await afterSend(e, isPatient, message, transcript);
     await audit(meta, { action: 'encounter.attachment.create', resourceType: 'attachment', resourceId: attachment.id, patientId: e.patientId });
     return result;
+  },
+
+  /** Which voice features are switched on, so the apps can offer talk mode and natural voices. */
+  voiceCapabilities() {
+    return { transcription: getStt().name !== 'none', speech: getTts().name !== 'none' };
+  },
+
+  /**
+   * A reply read aloud in the consultation's language, for patients who can't read or prefer listening. Generated
+   * once, stored encrypted like any other media, and returned as a short-lived signed link.
+   */
+  async speech(auth: AuthContext, meta: RequestMeta, id: string, messageId: string) {
+    const e = await loadAccessibleEncounter(auth, id);
+    const m = await repo.findMessage(e.id, messageId);
+    if (!m) throw notFound('Message');
+    const text = m.senderType === 'PATIENT' ? null : decryptNullable(m.bodyEnc);
+    if (!text) throw badRequest('Only replies with text can be read aloud');
+    let attachmentId = m.speechAttachmentId;
+    if (!attachmentId) {
+      const audio = await getTts()
+        .speak(speakable(text), e.language)
+        .catch((err: unknown) => {
+          logger.error({ err, encounterId: e.id }, 'Speech generation failed');
+          reportError(err, { extra: { feature: 'tts', provider: getTts().name } });
+          return null;
+        });
+      if (!audio) throw unavailable('SPEECH_UNAVAILABLE', 'Natural voice is not available right now');
+      const a = await repo.createAttachment({ ownerId: auth.userId, encounterId: e.id, storageKey: await putObject(audio.data), mimeType: audio.mimeType, sizeBytes: audio.data.length });
+      attachmentId = await repo.setSpeech(m.id, a.id);
+    }
+    await audit(meta, { action: 'encounter.message.speech', resourceType: 'message', resourceId: m.id, patientId: e.patientId });
+    return signFileUrl(attachmentId, auth.userId);
   },
 
   async markRead(auth: AuthContext, id: string) {

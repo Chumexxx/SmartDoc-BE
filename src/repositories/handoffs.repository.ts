@@ -17,7 +17,14 @@ export const handoffsRepository = {
   waitingFor: (encounterId: string) => prisma.handoff.findFirst({ where: { encounterId, status: { in: [...WAITING] } } }),
   create: (data: Prisma.HandoffUncheckedCreateInput) => prisma.handoff.create({ data }),
   update: (id: string, data: Prisma.HandoffUncheckedUpdateInput) => prisma.handoff.update({ where: { id }, data }),
-  overdue: (now: Date) => prisma.handoff.findMany({ where: { status: { in: [...WAITING] }, slaDeadline: { lt: now } }, include: { encounter: true }, take: 100 }),
+  /** Overdue handoffs, most severe and longest overdue first, skipping ones already handled in this sweep. */
+  overdue: (now: Date, handled: string[], take: number) =>
+    prisma.handoff.findMany({
+      where: { status: { in: [...WAITING] }, slaDeadline: { lt: now }, ...(handled.length ? { id: { notIn: handled } } : {}) },
+      include: { encounter: true },
+      orderBy: [{ triageLevel: 'asc' }, { slaDeadline: 'asc' }],
+      take,
+    }),
   /** Accept atomically: only one doctor can win a waiting case. */
   claim: async (id: string, doctorId: string) =>
     (await prisma.handoff.updateMany({ where: { id, status: { in: [...WAITING] } }, data: { status: 'ACCEPTED', acceptedById: doctorId, acceptedAt: new Date() } })).count === 1,

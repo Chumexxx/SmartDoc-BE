@@ -12,7 +12,6 @@ export const authRepository = {
 
   createPatient: (data: { email: string; phone?: string; passwordHash: string; firstName: string; lastName: string; preferredLanguage: 'en' | 'pcm' | 'yo' | 'ha' | 'ig' }) =>
     prisma.user.create({ data: { ...data, role: 'PATIENT', patientProfile: { create: { dataProcessingConsentAt: new Date() } } } }),
-  hospitalByRegistration: (registrationNumber: string) => prisma.hospital.findUnique({ where: { registrationNumber } }),
   /** The hospital and its first administrator, together. */
   createHospitalWithAdmin: (hospital: Prisma.HospitalCreateInput, admin: { email: string; phone?: string; passwordHash: string; firstName: string; lastName: string }) =>
     prisma.$transaction(async (tx) => {

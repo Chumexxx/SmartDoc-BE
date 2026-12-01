@@ -4,8 +4,12 @@ import { clinicalService } from '../services/clinical.service.js';
 import { prescriptionsService } from '../services/prescriptions.service.js';
 import { callsService } from '../services/calls.service.js';
 import { patientRecordsService } from '../services/patient-records.service.js';
+import type { Request, Response } from 'express';
 import type {
   acceptContract,
+  requestRecording,
+  respondToRecording,
+  stopRecording,
   approveSummary,
   encounterPrescriptions,
   endCall,
@@ -39,6 +43,14 @@ export const clinicalController = {
   startCall: ({ auth, meta, params, body }: CtxOf<typeof startCall>) => callsService.start(auth, meta, params.id, body.type),
   joinCall: ({ auth, meta, params }: CtxOf<typeof joinCall>) => callsService.join(auth, meta, params.id),
   endCall: ({ auth, params }: CtxOf<typeof endCall>) => callsService.end(auth, params.id),
+  requestRecording: ({ auth, meta, params }: CtxOf<typeof requestRecording>) => callsService.requestRecording(auth, meta, params.id),
+  respondToRecording: ({ auth, meta, params, body }: CtxOf<typeof respondToRecording>) => callsService.respondToRecording(auth, meta, params.id, body.agree),
+  stopRecording: ({ auth, meta, params }: CtxOf<typeof stopRecording>) => callsService.stopRecording(auth, meta, params.id),
+  /** LiveKit webhook (raw body; the signature covers it). */
+  async livekitWebhook(req: Request, res: Response) {
+    const accepted = await callsService.recordingWebhook((req.body as Buffer).toString('utf8'), req.headers.authorization);
+    res.status(accepted ? 200 : 401).end();
+  },
 
   myPatients: ({ auth, meta, query }: CtxOf<typeof myPatients>) => patientRecordsService.listPatients(auth, meta, query.q),
   patientRecord: ({ auth, meta, params }: CtxOf<typeof patientRecord>) => patientRecordsService.openRecord(auth, meta, params.id),
