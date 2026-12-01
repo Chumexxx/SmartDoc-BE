@@ -16,12 +16,12 @@
     "lint": "eslint src tests",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:migrate": "prisma migrate dev",
+    "db:migrate:new": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:generate": "prisma generate",
     "db:seed": "tsx src/scripts/seed.ts",
-    "admin:create": "tsx src/scripts/createAdmin.ts",
-    "openapi:write": "tsx src/scripts/writeOpenApi.ts"
+    "openapi:write": "tsx src/scripts/writeOpenApi.ts",
+    "superadmin:create": "tsx src/scripts/createSuperAdmin.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

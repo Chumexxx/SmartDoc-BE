@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { authenticator } from 'otplib';
 import { api, bearer, createPatient, createHospital, lastCodeFor, login, PASSWORD, uniqueEmail } from './helpers.js';
 import { sentEmails } from '../src/integrations/email.js';
-import { prisma } from '../src/lib/prisma.js';
+import { prisma } from '../src/database/prisma.js';
+import { env } from '../src/config/env.js';
 
 describe('auth', () => {
   it('registers, verifies and signs in a patient', async () => {
@@ -83,7 +84,7 @@ describe('auth', () => {
     expect(s.accessToken).toBeTruthy();
   });
 
-  it('staff must complete MFA; once enabled, sign-in needs the code', async () => {
+  it('once two-step verification is on, sign-in needs the code', async () => {
     const h = await createHospital();
     const step1 = await login(h.adminEmail);
     expect(step1.mfaRequired).toBe(true);
@@ -92,11 +93,14 @@ describe('auth', () => {
     await api().post('/api/v1/auth/login/mfa').send({ mfaToken: step1.mfaToken, code: '000000' }).expect(400);
   });
 
-  it('a staff session without MFA can only reach MFA setup', async () => {
+  it('where MFA_REQUIRED_ROLES lists a role, a session without MFA can only reach MFA setup', async () => {
+    const before = env.MFA_REQUIRED_ROLES;
+    env.MFA_REQUIRED_ROLES = ['HOSPITAL'];
+    onTestFinished(() => { env.MFA_REQUIRED_ROLES = before; });
     const h = await createHospital();
     // Fresh staff user without MFA
     const email = uniqueEmail('staff');
-    await api().post(`/api/v1/hospitals/${h.hospitalId}/invites`).set(bearer(h.adminToken)).send({ email, firstName: 'S', lastName: 'T', role: 'STAFF' }).expect(201);
+    await api().post(`/api/v1/hospitals/${h.hospitalId}/invites`).set(bearer(h.adminToken)).send({ email, firstName: 'S', lastName: 'T', role: 'ADMIN' }).expect(201);
     const token = [...sentEmails].reverse().find((m) => m.to === email)!.text.match(/\/invite\/([A-Za-z0-9_-]+)/)![1]!;
     await api().post(`/api/v1/auth/invites/${token}/accept`).send({ password: PASSWORD, acceptTerms: true }).expect(200);
     const s = await login(email);
@@ -112,7 +116,7 @@ describe('auth', () => {
   it('invite links work once', async () => {
     const h = await createHospital();
     const email = uniqueEmail('once');
-    await api().post(`/api/v1/hospitals/${h.hospitalId}/invites`).set(bearer(h.adminToken)).send({ email, firstName: 'O', lastName: 'N', role: 'STAFF' }).expect(201);
+    await api().post(`/api/v1/hospitals/${h.hospitalId}/invites`).set(bearer(h.adminToken)).send({ email, firstName: 'O', lastName: 'N', role: 'ADMIN' }).expect(201);
     const token = [...sentEmails].reverse().find((m) => m.to === email)!.text.match(/\/invite\/([A-Za-z0-9_-]+)/)![1]!;
     await api().post(`/api/v1/auth/invites/${token}/accept`).send({ password: PASSWORD, acceptTerms: true }).expect(200);
     await api().post(`/api/v1/auth/invites/${token}/accept`).send({ password: PASSWORD, acceptTerms: true }).expect(404);

@@ -35,6 +35,8 @@ const schema = z.object({
     ? z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64')
     : z.string().default('ZGV2LW9ubHkta2V5LWRvLW5vdC11c2UtaW4tcHJvZCE='),
   ADMIN_IP_ALLOWLIST: csv,
+  // Roles that MUST use two-step verification (e.g. ADMIN,SUPER_ADMIN). Empty = optional for everyone, recommended for staff.
+  MFA_REQUIRED_ROLES: csv.pipe(z.array(z.enum(['PATIENT', 'DOCTOR', 'HOSPITAL', 'ADMIN', 'SUPER_ADMIN']))),
 
   ANTHROPIC_API_KEY: z.string().default(''),
   AI_MODEL: z.string().default('claude-opus-5-5'),
@@ -47,6 +49,8 @@ const schema = z.object({
 
   PAYSTACK_SECRET_KEY: z.string().default(''),
   DEFAULT_CONSULTATION_FEE_KOBO: z.coerce.number().int().positive().default(500000),
+  // How long after a consultation closes its doctor (and that hospital's doctors) keep access to the patient's record
+  CARE_ACCESS_DAYS: z.coerce.number().int().min(0).max(365).default(30),
 
   SMTP_HOST: z.string().default(''),
   SMTP_PORT: z.coerce.number().int().default(587),

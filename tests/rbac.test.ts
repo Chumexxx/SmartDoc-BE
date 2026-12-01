@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, bearer, createDoctor, createHospital, createPatient, createPlatformAdmin } from './helpers.js';
-import { prisma } from '../src/lib/prisma.js';
+import { prisma } from '../src/database/prisma.js';
 
 type Who = 'anon' | 'patient' | 'doctor' | 'hadmin' | 'admin';
 let tokens: Record<Exclude<Who, 'anon'>, string>;
@@ -93,7 +93,7 @@ describe('RBAC matrix', () => {
 
 describe('mass assignment and privilege escalation', () => {
   it('a patient cannot change their own role or status', async () => {
-    const res = await api().patch('/api/v1/me').set(bearer(tokens.patient)).send({ role: 'PLATFORM_ADMIN' });
+    const res = await api().patch('/api/v1/me').set(bearer(tokens.patient)).send({ role: 'ADMIN' });
     expect(res.status).toBe(400);
     const res2 = await api().patch('/api/v1/me').set(bearer(tokens.patient)).send({ firstName: 'Ok', status: 'ACTIVE' });
     expect(res2.status).toBe(400);

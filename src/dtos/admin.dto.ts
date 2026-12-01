@@ -1,0 +1,118 @@
+import { z } from 'zod';
+import type { User } from '@prisma/client';
+import { roleEnum } from './users.dto.js';
+
+const idParam = z.object({ id: z.uuid() });
+const ok = z.object({ ok: z.literal(true) });
+const reasonBody = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
+const statusEnum = z.enum(['PENDING', 'ACTIVE', 'SUSPENDED', 'DEACTIVATED']);
+const page = { page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20) };
+
+export const adminUserDto = z.object({
+  id: z.string(),
+  email: z.string(),
+  firstName: z.string(),
+  lastName: z.string(),
+  role: roleEnum,
+  status: statusEnum,
+  mfaEnabled: z.boolean(),
+  lastLoginAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+export const toAdminUserDto = (u: User) => ({
+  id: u.id,
+  email: u.email,
+  firstName: u.firstName,
+  lastName: u.lastName,
+  role: u.role,
+  status: u.status,
+  mfaEnabled: !!u.mfaEnabledAt,
+  lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
+  createdAt: u.createdAt.toISOString(),
+});
+
+export const noteDto = z.object({ id: z.string(), body: z.string(), author: z.string(), createdAt: z.string() });
+export const toNoteDto = (n: { id: string; body: string; createdAt: Date; author: { firstName: string; lastName: string } }) => ({
+  id: n.id,
+  body: n.body,
+  author: `${n.author.firstName} ${n.author.lastName}`,
+  createdAt: n.createdAt.toISOString(),
+});
+
+export const adminHospitalDto = z.object({
+  id: z.string(),
+  name: z.string(),
+  registrationNumber: z.string(),
+  email: z.string(),
+  state: z.string().nullable(),
+  verificationStatus: z.enum(['PENDING', 'VERIFIED', 'REJECTED']),
+  documentIds: z.array(z.string()),
+  createdAt: z.string(),
+});
+
+// ─── Contracts ─────────────────────────────────────────────────────────────
+
+export const statsContract = {
+  response: z.object({
+    users: z.record(z.string(), z.number()),
+    hospitals: z.object({ verified: z.number(), pending: z.number() }),
+    doctorsPendingVerification: z.number(),
+    encountersLast24h: z.number(),
+    openHandoffs: z.number(),
+    overdueHandoffs: z.number(),
+  }),
+};
+export const searchUsers = {
+  query: z.object({ ...page, q: z.string().trim().max(100).optional(), role: roleEnum.optional(), status: statusEnum.optional() }),
+  response: z.object({ items: z.array(adminUserDto), total: z.number() }),
+};
+export const setUserStatus = { params: idParam, body: z.object({ status: z.enum(['ACTIVE', 'SUSPENDED']), reason: z.string().trim().min(3).max(500) }).strict(), response: ok };
+export const resetUserMfa = { params: idParam, body: reasonBody, response: ok };
+export const deleteUser = { params: idParam, body: z.object({ reason: z.string().trim().min(3).max(500), closeHospitals: z.boolean().default(false) }).strict(), response: ok };
+export const promoteUser = { params: idParam, body: reasonBody, response: ok };
+export const demoteUser = { params: idParam, body: reasonBody, response: ok };
+export const listHospitals = { query: z.object({ ...page, status: z.enum(['PENDING', 'VERIFIED', 'REJECTED']).default('PENDING') }), response: z.array(adminHospitalDto) };
+export const verifyHospital = { params: idParam, body: z.object({ decision: z.enum(['VERIFIED', 'REJECTED']), note: z.string().trim().max(500).optional() }).strict(), response: ok };
+export const pendingDoctors = {
+  response: z.array(z.object({ userId: z.string(), firstName: z.string(), lastName: z.string(), email: z.string(), mdcnLicenseNumber: z.string(), specialty: z.string().nullable(), hospitals: z.array(z.string()) })),
+};
+export const verifyDoctorLicence = { params: idParam, body: z.object({ decision: z.enum(['VERIFIED', 'REJECTED']), note: z.string().trim().max(500).optional() }).strict(), response: ok };
+export const userDetail = {
+  params: idParam,
+  response: adminUserDto.extend({
+    phone: z.string().nullable(),
+    emailVerified: z.boolean(),
+    doctor: z.object({ mdcnLicenseNumber: z.string(), specialty: z.string().nullable(), verificationStatus: z.enum(['PENDING', 'VERIFIED', 'REJECTED']), onDuty: z.boolean() }).nullable(),
+    memberships: z.array(z.object({ hospitalId: z.string(), hospital: z.string(), role: z.enum(['ADMIN', 'DOCTOR']), active: z.boolean() })),
+    counts: z.object({ consultationsAsPatient: z.number(), consultationsAsDoctor: z.number(), prescriptionsIssued: z.number(), payments: z.number() }),
+    sessions: z.array(z.object({ id: z.string(), userAgent: z.string().nullable(), ip: z.string().nullable(), startedAt: z.string(), expiresAt: z.string() })),
+    recentActivity: z.array(z.object({ id: z.string(), action: z.string(), resourceType: z.string().nullable(), ip: z.string().nullable(), at: z.string() })),
+    notes: z.array(noteDto),
+  }),
+};
+export const addUserNote = { params: idParam, body: z.object({ body: z.string().trim().min(3).max(2000) }).strict(), response: noteDto };
+export const signOutUser = { params: idParam, body: reasonBody, response: z.object({ ok: z.literal(true), sessionsEnded: z.number() }) };
+export const closeHospitalByAdmin = { params: idParam, body: reasonBody, response: z.object({ ok: z.literal(true), doctorsRemoved: z.number(), adminAccountsClosed: z.number(), requeued: z.number() }) };
+
+// ─── Mappers (database rows → response DTOs) ───────────────────────────────
+
+export const toAdminHospital = (h: { id: string; name: string; registrationNumber: string; email: string; state: string | null; verificationStatus: 'PENDING' | 'VERIFIED' | 'REJECTED'; createdAt: Date; documents: { id: string }[] }) => ({
+  id: h.id,
+  name: h.name,
+  registrationNumber: h.registrationNumber,
+  email: h.email,
+  state: h.state,
+  verificationStatus: h.verificationStatus,
+  documentIds: h.documents.map((d) => d.id),
+  createdAt: h.createdAt.toISOString(),
+});
+
+export const toPendingDoctor = (d: { userId: string; mdcnLicenseNumber: string; specialty: string | null; user: { firstName: string; lastName: string; email: string; memberships: { hospital: { name: string } }[] } }) => ({
+  userId: d.userId,
+  firstName: d.user.firstName,
+  lastName: d.user.lastName,
+  email: d.user.email,
+  mdcnLicenseNumber: d.mdcnLicenseNumber,
+  specialty: d.specialty,
+  hospitals: d.user.memberships.map((m) => m.hospital.name),
+});

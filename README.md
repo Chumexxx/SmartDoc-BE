@@ -1,84 +1,288 @@
 # SmartDoc API
 
-The backend for SmartDoc. Patients describe how they feel to an AI assistant in English, Pidgin, Yoruba, Hausa or Igbo. The assistant takes a history and triages the case using the South African Triage Scale (SATS) bands. Urgent or critical cases go to a human doctor, who continues by chat, voice note or voice/video call. Hospitals can monitor their consenting patients and their staff.
+SmartDoc is a mobile-first health platform for Nigeria. A patient describes how they feel to an AI assistant in **English, Pidgin, Yorùbá, Hausa or Igbo**. The assistant takes a structured history and triages the case on the South African Triage Scale (SATS). Anything urgent goes to a verified human doctor, who carries on by chat, voice note, photo or video, or a voice/video call, with the full history in front of them. Hospitals watch over their patients and their staff, and platform administrators run verification, accounts and analytics.
 
-**Stack:** Node.js, Express 5, TypeScript, PostgreSQL (Prisma), Socket.IO, pg-boss (Postgres-backed jobs), Claude (Anthropic), LiveKit, Paystack.
+This repository is the backend. It is one of three:
 
-> The old JavaScript/MongoDB implementation is kept in `legacy/` for reference only. It is not used.
-
-## Quick start
-
-```bash
-cp .env.example .env              # then fill in values (see comments in the file)
-npm install
-npm run db:migrate                # creates tables + the append-only audit trigger
-npm run dev                       # http://localhost:4000, docs at /api/v1/openapi.json
-npm test                          # needs TEST_DATABASE_URL (a separate database)
-```
-
-Create the first platform administrator. This can only be done from the server; there is no public endpoint for it:
-
-```bash
-SMARTDOC_ADMIN_PASSWORD='…' npm run admin:create -- --email ops@example.ng --first Ada --last Obi
-```
-
-The app still runs if these keys are missing:
-
-| Key | Without it |
+| Repo | What it is |
 |---|---|
-| `ANTHROPIC_API_KEY` | A built-in mock assistant follows the same contract. |
-| `PAYSTACK_SECRET_KEY` | A development-only "complete payment" link is used. |
-| `LIVEKIT_*` | Call endpoints return 503. |
-| `SMTP_*` | Emails, including sign-up codes, are printed to the console. |
+| **SmartDoc-BE** (this one) | REST + realtime API, database, AI, triage, jobs |
+| [SmartDoc-FE](https://github.com/Chumexxx/SmartDoc-FE) | React web app for every role |
+| [SmartDoc-Mobile](https://github.com/Chumexxx/SmartDoc-Mobile) | Expo (React Native) app for iOS and Android |
+
+**Stack:** Node.js 24, Express 5, TypeScript (ESM), PostgreSQL 16+ with Prisma, zod (with an OpenAPI document generated from it), Socket.IO, pg-boss for jobs (runs on Postgres, no Redis), Claude (Anthropic) for the assistant, LiveKit for calls, Paystack for payments.
+
+---
+
+## Contents
+
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [Scripts](#scripts)
+- [Roles](#roles)
+- [How a consultation flows](#how-a-consultation-flows)
+- [Who can see a patient's record](#who-can-see-a-patients-record)
+- [Admin console and analytics](#admin-console-and-analytics)
+- [Audit trail](#audit-trail)
+- [Security model](#security-model)
+- [Project layout](#project-layout)
+- [API documentation and typed clients](#api-documentation-and-typed-clients)
+- [Testing](#testing)
+- [Before launch](#before-launch)
+
+---
+
+## Getting started
+
+**Prerequisites:** Node.js 24+, PostgreSQL 16+ (18 is what development uses), npm.
+
+```bash
+# 1. Two databases: one for development, one the test suite may wipe
+createdb smartdoc_dev
+createdb smartdoc_test
+
+# 2. Configure
+cp .env.example .env        # set DATABASE_URL, TEST_DATABASE_URL and the secrets (each line is commented)
+
+# 3. Install and migrate
+npm install
+npm run db:deploy           # applies every migration, including the append-only audit trigger
+
+# 4. Run
+npm run dev                 # http://localhost:4000 — spec at /api/v1/openapi.json
+```
+
+### Demo data
+
+```bash
+npm run db:seed
+```
+
+This creates hospitals with their administrators, doctors (one works at two hospitals), patients with consultation history, support tickets, help articles and the admin accounts. It writes their logins and authenticator (TOTP) secrets to `.seed-credentials.json`, which is git-ignored. Add each TOTP secret to an authenticator app to sign in as staff.
+
+### The super admin
+
+There is exactly one super admin, and it can only be created from the server. There is no endpoint for it:
+
+```bash
+SMARTDOC_SUPERADMIN_PASSWORD='…' npm run superadmin:create -- --email owner@example.ng --first Ada --last Obi
+```
+
+From the admin console, the super admin promotes existing verified users to **admin** and can demote them again. Admins manage patients, doctors and hospitals. They **cannot** create admins, act on other admins, or suspend, reset, sign out or delete the super admin.
+
+## Configuration
+
+Every variable is documented in [`.env.example`](.env.example). The app runs without the third-party keys and falls back to safe development behaviour:
+
+| Missing key | Behaviour |
+|---|---|
+| `ANTHROPIC_API_KEY` | A built-in mock assistant with the same contract (it triages "chest pain" as RED, and so on) |
+| `PAYSTACK_SECRET_KEY` | A development-only "complete payment" link |
+| `LIVEKIT_*` | Call endpoints return 503 |
+| `SMTP_HOST` | Emails, including one-time codes, are printed to the console |
+| `SMS_PROVIDER=console` | SMS alerts are printed to the console |
+| `STORAGE_DRIVER=local` | Encrypted files go to a private local folder instead of S3 |
+
+Other settings worth knowing about:
+
+- `CARE_ACCESS_DAYS` (default 30) sets how long doctors keep access to a patient's record after a consultation closes. See [Who can see a patient's record](#who-can-see-a-patients-record).
+- `ADMIN_IP_ALLOWLIST` limits `/api/v1/admin/*` to the listed IPs.
+- `AI_MODEL` selects the Claude model.
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | API with live reload |
+| `npm run build` / `npm start` | Compile to `dist/` and run it |
+| `npm test` | Vitest + supertest against `TEST_DATABASE_URL` (migrated automatically) |
+| `npm run lint` / `npm run typecheck` | ESLint / `tsc --noEmit` |
+| `npm run db:deploy` | Apply migrations |
+| `npm run db:migrate:new` | Create a new migration after changing `prisma/schema.prisma` (development only; prompts for a name) |
+| `npm run db:seed` | Demo data (see above) |
+| `npm run openapi:write` | Write `openapi.json` for the web and mobile clients |
+| `npm run superadmin:create` | Create the super admin |
+
+## Roles
+
+There are five platform roles. Inside a hospital, a membership role decides what a person may do **there**.
+
+| Role | Who | Can |
+|---|---|---|
+| `PATIENT` | Members of the public | Health checks, consultations, payments, appointments, prescriptions, their own record, consent, data export and deletion |
+| `DOCTOR` | MDCN-licensed doctors, always part of at least one hospital (invite-only) | Queue, accept cases, chat and call, handover notes, prescribing, appointments, their patients' records; join other hospitals and resign |
+| `HOSPITAL` | Whoever runs the hospital's account (it can add co-administrators, each with their own login) | The hospital console: dashboard, cases, consenting patients, doctors (invite, verify, revoke access), settings and fees, the hospital's audit trail |
+| `ADMIN` | SmartDoc operations | Verification, accounts, analytics and the platform audit trail. No clinical content. |
+| `SUPER_ADMIN` | The platform owner (one account) | Everything an admin can do, plus promoting and demoting admins |
+
+Two-step verification (TOTP, with one-time recovery codes) is optional for everyone and recommended for doctors, hospitals and admins. `MFA_REQUIRED_ROLES` makes it mandatory for chosen roles.
+
+Permissions per role live in [`src/security/permissions.ts`](src/security/permissions.ts). For how hospitals, doctors and patients relate, see [docs/DATA_MODEL.md](docs/DATA_MODEL.md).
 
 ## How a consultation flows
 
-1. `POST /encounters` → the patient chats (`POST /encounters/:id/messages`, or `/attachments` for voice notes and photos).
-2. Every patient message first goes through a **deterministic red-flag screen** (`src/modules/triage/redFlags.ts`). A RED match immediately:
-   - shows emergency instructions (112 / nearest emergency department),
+1. **Intake.** The patient opens a consultation (`POST /encounters`) and chats. Voice notes, photos and short videos go through `/attachments`.
+2. **Red-flag screen first.** Every patient message runs through a deterministic screen in all five languages ([`src/rules/red-flags.rules.ts`](src/rules/red-flags.rules.ts)). It looks for chest pain, stroke signs, heavy bleeding, seizures, suicidal intent, and danger signs in pregnancy and children. A RED match immediately:
+   - shows emergency instructions (call 112, go to the nearest emergency department),
    - creates a handoff,
    - pages on-duty doctors by push and SMS.
 
    This happens before, and independently of, the AI.
-3. Claude then gets the **whole conversation** plus the patient's profile. It returns a reply and a SATS level through structured JSON output. The more severe of the rule level and the AI level wins. RED, ORANGE and YELLOW cases are handed off automatically. If the AI is unavailable, the case goes straight to a doctor.
-4. Handoffs go first to the patient's consented, preferred hospital, otherwise to the national pool of verified on-duty doctors. RED always goes to the pool. A pg-boss cron runs every minute and escalates any case that misses its response time (RED 2 min, ORANGE 10 min, YELLOW 60 min).
-5. A doctor accepts it (`POST /clinical/encounters/:id/accept`), which is race-safe.
+3. **AI assessment.** Claude receives the whole conversation and the patient's profile. It replies in the patient's language and returns a SATS level as structured output. The more severe of the rule level and the AI level wins. RED, ORANGE and YELLOW are handed off automatically. If the AI is unavailable, the case goes straight to a doctor.
+4. **Routing.** The patient's consented, preferred hospital goes first; otherwise the national pool of verified on-duty doctors. RED always goes to the pool. Every minute, a pg-boss job escalates cases that miss their response target: RED 2 min, ORANGE 10 min, YELLOW 60 min.
+5. **The doctor.** A doctor accepts the case (`POST /clinical/encounters/:id/accept`, race-safe).
    - RED cases are never held for payment.
-   - Other cases wait for the Paystack consultation fee, then open.
-   - The doctor gets an AI handover note to approve or edit. They can chat, call (LiveKit), issue PDF prescriptions and book follow-ups.
+   - Other cases open once the Paystack consultation fee is paid.
+   - The doctor approves or edits the AI handover note, chats and calls (LiveKit), issues PDF prescriptions and books follow-ups.
+
+## Who can see a patient's record
+
+Every record view is checked in [`src/security/policies.ts`](src/security/policies.ts), recorded in the audit trail, and visible to the patient (`GET /me/access-log`). Access has a recorded *basis*:
+
+| Basis | Who | For how long |
+|---|---|---|
+| `SELF` | The patient | Always |
+| `TREATING_DOCTOR` | A doctor who took one of the patient's consultations | While it is open and for `CARE_ACCESS_DAYS` after it closes |
+| `CARE_TEAM` | Other doctors at a hospital where the patient was seen | Same window |
+| `PENDING_CASE` | A doctor the case is currently offered to | While it waits |
+| `HOSPITAL_CONSENT` | A hospital (and its doctors) the patient shared their full record with | Until the patient revokes consent |
+
+Within that window, a doctor sees the patient's **entire history from every hospital and doctor**: consultations, handover notes, triage history, prescriptions and appointments. Consultations they didn't take are read-only. Only participants can post in a consultation. Admins never get clinical access.
+
+## Admin console and analytics
+
+Everything under `/api/v1/admin/*` requires the `ADMIN` or `SUPER_ADMIN` role, two-step verification where `MFA_REQUIRED_ROLES` requires it (set `ADMIN,SUPER_ADMIN` in production), and (if configured) an allowed IP.
+
+**Accounts and verification**
+- Hospital and MDCN licence verification, with the hospital's uploaded documents.
+- Search accounts. Suspend, reactivate, reset MFA, delete (personal details are erased; clinical records are kept as the law requires), and sign out everywhere. Every action needs a reason, which goes into the audit trail.
+- Account detail: hospital memberships, activity counts, devices currently signed in, recent actions, and **internal notes**, which only admins see and which can't be edited or deleted.
+
+**Needs-attention queue** (`GET /admin/attention`)
+- Lists pending hospitals, doctor licences, cases waiting past their triage target, and recent failed payments, oldest first.
+- Each item has an ageing badge (*on time* / *due soon* / *overdue*) against the targets in [`src/models/sla.model.ts`](src/models/sla.model.ts). That file is the single source for every threshold.
+
+**Analytics** (`GET /admin/analytics/*`). One period engine drives every section, so the screens always agree:
+
+- `period`: `today`, `last_7`, `last_30`, `last_90`, `month`, `quarter`, `year`, or `custom` (with `from`/`to`).
+- `compare`: `previous_period`, `previous_year` or `none`. Each number comes back as `{ current, previous, change, changePct }`.
+- `groupBy`: `auto`, `day`, `week` (ISO weeks) or `month`.
+- All periods are in Africa/Lagos time.
+
+| Section | What it answers |
+|---|---|
+| `overview` | Consultations, emergencies, share reaching a doctor, share resolved by AI guidance, new and active patients, prescriptions, appointments, fees, verifications, with a time series |
+| `clinical` | Triage mix and how it changes over time, top red flags, languages, channels, and a weekday × hour demand heatmap |
+| `operations` | Median and 90th-percentile time for a doctor to accept, share within the triage target, and escalations, overall and per triage level; the live queue; doctors on duty |
+| `funnel` | Of the people who signed up in the period: verified, started a health check, reached a doctor, paid (or emergency, waived), completed |
+| `geography` | Patients, consultations, hospitals and on-duty doctors per state, with consultations per doctor to show where to recruit |
+| `leaderboards` | Hospitals and doctors by cases, response time, share within target, prescriptions and fees |
+| `revenue` | Fees collected, average fee, failures and failure rate, emergency waivers, over time |
+| `export?table=` | Any table as CSV. Exports are audited, and cells are protected against spreadsheet formula injection |
+
+Sections are cached for 60 seconds. They return aggregates only; no patient can be identified from them.
+
+## Audit trail
+
+- **Append-only.** A database trigger rejects UPDATE, DELETE and TRUNCATE on `AuditLog`.
+- **Tamper-evident.** Every entry stores a SHA-256 hash of its contents chained to the previous entry's hash. Appends are serialised with a Postgres advisory lock. `GET /admin/audit/verify` recomputes the chain and reports the first entry that was altered, inserted or removed.
+- **Searchable.** Admins see the whole platform; hospital managers see their hospital; patients see who opened their record. There are filters (who, what, which patient, health-data-only, date range), and you can export to CSV. Reading the trail is itself audited.
 
 ## Security model
 
-- **Access control:** each role maps to a set of permissions in `src/auth/permissions.ts`. Every route declares the permissions it needs through `defineRoute`, and authentication is required unless a route is explicitly marked `public`.
-- **Record-level checks** in `src/auth/policies.ts`. A doctor sees a patient only through an encounter (assigned, or offered in their queue). A hospital sees a patient only with that patient's consent. Platform admins get no clinical access.
-- **Admin routes** (`/admin/*`) need the `PLATFORM_ADMIN` role plus MFA, and optionally an IP allowlist. Admin accounts can only be created with the CLI.
-- **MFA (TOTP)** is mandatory for doctors, hospital staff and admins. Without it, a session can only reach MFA setup.
-- **Passwords and sessions:**
-  - argon2id password hashes.
-  - 15-minute access tokens.
-  - Rotating refresh tokens; reusing an old one revokes the whole session family.
-  - On web, the refresh token is an httpOnly SameSite=strict cookie.
-  - 5 failed logins → 15-minute lockout.
-  - One-time codes are 6 digits from a secure random source, stored hashed, with 5 attempts.
-- **Encryption at rest:** AES-256-GCM on message bodies, transcripts, clinical summaries, addresses, phone numbers, insurance numbers, MFA secrets and every uploaded file.
-- **Files** are never public. They are served only through 5-minute signed URLs after a policy check, and their type is checked from the file's bytes.
-- **Audit log:** reads and writes of health data are logged. A database trigger blocks UPDATE, DELETE and TRUNCATE on the log. Patients can see who accessed their record (`GET /me/access-log`).
-- **NDPA 2023:**
-  - explicit consent is required at sign-up,
-  - consent can be granted or revoked per hospital,
-  - patients can export their data (`/me/export`),
-  - deleting an account erases personal details (`/me/delete-account`).
+- **Access control.** Each role maps to permissions. Every route declares what it needs through `defineRoute` ([`src/routes/define-route.ts`](src/routes/define-route.ts)), and authentication is required unless a route is explicitly marked `public`.
+- **Validation.** zod validates every input with strict DTOs, so clients can't set fields they shouldn't. For example, nobody can change their own role.
+- **Two-step verification:** authenticator codes are single-use; ten one-time recovery codes (keyed hashes); changing the authenticator, new recovery codes and turning it off all need the password plus a code, and each sends a security email; five wrong codes lock the account for 15 minutes.
+- **Sessions:**
+  - argon2id password hashes;
+  - 15-minute access tokens;
+  - rotating refresh tokens, where reusing an old one revokes the whole session family;
+  - on the web, the refresh token is an httpOnly, SameSite=strict cookie;
+  - five failed logins lock the account for 15 minutes;
+  - one-time codes are hashed, with five attempts.
+- **Encryption at rest (AES-256-GCM):** message bodies, transcripts, clinical summaries, addresses, phone numbers, insurance numbers, MFA secrets and every uploaded file.
+- **Files** are never public. They're served only through 5-minute signed URLs after a policy check, and the type is checked from the file's bytes, with size limits.
+- **Hardening:** helmet, a CORS allowlist, rate limits on auth and AI endpoints, idempotency keys on messages (used by the mobile offline outbox), and logs with patient data redacted.
+- **Data protection (NDPA 2023):** explicit consent at sign-up, per-hospital consent that can be granted and revoked, data export (`/me/export`) and account deletion (`/me/delete-account`).
 
-## Before launch — needs people, not code
+## Project layout
 
-- **Clinical review** of `src/modules/ai/prompt.ts` and `src/modules/triage/redFlags.ts` by Nigerian clinicians.
-- **Native-speaker review** of every Yoruba, Hausa, Igbo and Pidgin phrase and message (search for `⚠️`).
-- **Speech-to-text:** voice notes are stored and played back, but not transcribed yet. Plug a provider that handles Nigerian languages into `src/modules/ai/stt.ts`.
-- **Rate limiting across instances:** the limiter is in-memory. Use a shared store if you run more than one API instance.
-- **Remaining `npm audit` items:** `effect`/`deepmerge-ts` come from the Prisma 6 CLI tooling, which is not used at request time; they clear when you move to Prisma 7.
-- **`xlsx` (SheetJS):** the npm release has known advisories. It is only used to read hospital-uploaded staff rosters. Consider SheetJS's own distribution, or CSV-only uploads.
-# SmartDoc-Backend
-This is the backend repo for smartdoc
+The code is organised by layer, and a request always flows the same way:
+
+```
+routes  ->  controllers  ->  services  ->  repositories  ->  Prisma
+(table)     (one call)       (rules, audit,    (all queries)
+                              DTO mapping)
+```
+
+```
+prisma/
+  schema.prisma          data model
+  migrations/            SQL migrations (audit trigger, hash chain, full-text search, ...)
+src/
+  app.ts, server.ts      Express app; HTTP and Socket.IO server
+  routes/                one route table per area, mounted in routes/index.ts; define-route.ts (auth, MFA, permissions, validation, OpenAPI)
+  controllers/           one line per endpoint: request -> service
+  services/              business rules, audit trail, response mapping
+  repositories/          every database query
+  dtos/                  request/response schemas (contracts) and row -> response mappers
+  models/                domain types and constants (triage, SLAs, support, request context)
+  rules/                 pure business rules (red-flag screening, support priority and redaction)
+  middleware/            authentication and permission guards, rate limits
+  errors/                AppError and the error handler
+  security/              roles and permissions, record-level policies, encryption
+  integrations/          email, SMS, push, LiveKit, Paystack, LLM, speech-to-text, file storage
+  config/                environment, support settings, AI prompts
+  database/              Prisma client, seed content
+  jobs/                  background jobs (handoff and support escalation)
+  realtime/              Socket.IO
+  utils/                 logger, CSV, date ranges and metrics, HTTP response helpers
+  scripts/               seed, super admin, OpenAPI writer
+tests/                   Vitest + supertest suites
+docs/ARCHITECTURE.md     what each folder holds and the conventions
+docs/DATA_MODEL.md       entities, relationships and who can see what
+```
+
+## API documentation and typed clients
+
+The OpenAPI document is generated from the same zod schemas the routes validate with, so it can't drift from the server:
+
+- live at `GET /api/v1/openapi.json`;
+- written to `openapi.json` by `npm run openapi:write`.
+
+The web and mobile apps generate their typed clients from that file (`npm run api:types` in each). After changing a route, run `openapi:write` here, then `api:types` there.
+
+## Testing
+
+```bash
+npm test
+```
+
+The suites cover:
+
+- the RBAC matrix (every route × every role);
+- record-level policies, including the care window and full-history access;
+- hospital co-administrators, doctors revoked or resigning (cases re-queued, access cut), joining a second hospital;
+- two-step verification: single-use codes, recovery codes, change and turn off;
+- the super admin / admin hierarchy;
+- auth (refresh-token reuse, OTP lockout, MFA);
+- red flags in all five languages;
+- triage → handoff → SLA escalation with the mock AI;
+- media uploads;
+- audit tamper detection;
+- the analytics period engine and every analytics endpoint.
+
+The test database is migrated automatically before each run.
+
+## Before launch
+
+These need people, not code:
+
+- **Clinical review** of [`src/config/ai-prompts.ts`](src/config/ai-prompts.ts) and the red-flag rules by Nigerian clinicians.
+- **Native-speaker review** of every Yorùbá, Hausa, Igbo and Pidgin phrase (search the code for `⚠️`).
+- **Speech-to-text.** Voice notes are stored and played back but not yet transcribed. Plug a provider that handles Nigerian languages into `src/integrations/stt.client.ts`.
+- **Several API instances** need a shared store for the rate limiter, which is in memory today.
+- **Dependencies.** The remaining `npm audit` items come from Prisma 6 CLI tooling, which isn't used at request time. `xlsx` (used only to read uploaded staff rosters) has known advisories: consider SheetJS's own distribution or CSV-only uploads.
 
 ## Contributors
 

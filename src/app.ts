@@ -5,20 +5,11 @@ import cookieParser from 'cookie-parser';
 import { pinoHttp } from 'pino-http';
 import { OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { env } from './config/env.js';
-import { logger } from './lib/logger.js';
-import { errorHandler, notFoundHandler } from './lib/errors.js';
-import { generalLimiter } from './lib/rateLimit.js';
-import { registry } from './lib/route.js';
-import { authRouter } from './modules/auth/auth.routes.js';
-import { usersRouter } from './modules/users/users.routes.js';
-import { hospitalsRouter } from './modules/hospitals/hospitals.routes.js';
-import { doctorsRouter } from './modules/doctors/doctors.routes.js';
-import { encountersRouter } from './modules/encounters/encounters.routes.js';
-import { filesRouter } from './modules/files/files.routes.js';
-import { clinicalRouter } from './modules/clinical/clinical.routes.js';
-import { appointmentsRouter } from './modules/appointments/appointments.routes.js';
-import { paymentsRouter, paystackWebhook } from './modules/payments/payments.routes.js';
-import { adminRouter } from './modules/admin/admin.routes.js';
+import { logger } from './utils/logger.js';
+import { errorHandler, notFoundHandler } from './errors/error-handler.js';
+import { registry } from './routes/define-route.js';
+import { apiRouter } from './routes/index.js';
+import { paystackWebhook } from './routes/payments.routes.js';
 
 export function buildOpenApiDocument() {
   return new OpenApiGeneratorV31(registry.definitions).generateDocument({
@@ -65,19 +56,7 @@ export function createApp() {
     res.json(doc);
   });
 
-  const api = express.Router();
-  api.use(generalLimiter);
-  api.use('/auth', authRouter);
-  api.use('/me', usersRouter);
-  api.use('/hospitals', hospitalsRouter);
-  api.use('/doctors', doctorsRouter);
-  api.use('/encounters', encountersRouter);
-  api.use('/files', filesRouter);
-  api.use('/clinical', clinicalRouter);
-  api.use('/appointments', appointmentsRouter);
-  api.use('/payments', paymentsRouter);
-  api.use('/admin', adminRouter);
-  app.use('/api/v1', api);
+  app.use('/api/v1', apiRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

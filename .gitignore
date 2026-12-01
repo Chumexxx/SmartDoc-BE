@@ -19,3 +19,6 @@ storage-test/
 
 # Demo logins written by npm run db:seed
 .seed-credentials.json
+
+# Demo sign-in sheet written by npm run db:seed
+DEMO_ACCOUNTS.md

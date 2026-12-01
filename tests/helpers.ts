@@ -2,9 +2,9 @@ import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { authenticator } from 'otplib';
 import { createApp } from '../src/app.js';
-import { prisma } from '../src/lib/prisma.js';
+import { prisma } from '../src/database/prisma.js';
 import { sentEmails } from '../src/integrations/email.js';
-import { hashPassword } from '../src/auth/password.js';
+import { hashPassword } from '../src/services/password.service.js';
 
 export const app = createApp();
 export const api = () => request(app);
@@ -63,7 +63,7 @@ export async function createHospital(verified = true) {
   const hospitalId = admin.memberships[0]!.hospitalId;
   if (verified) await prisma.hospital.update({ where: { id: hospitalId }, data: { verificationStatus: 'VERIFIED', consultationFeeKobo: 300000 } });
   const session = await loginWithMfa(adminEmail);
-  return { hospitalId, adminEmail, adminToken: session.token, adminId: admin.id };
+  return { hospitalId, adminEmail, adminToken: session.token, adminId: admin.id, adminSecret: session.secret };
 }
 
 /** Doctor who joined via the hospital's invite link. */
@@ -81,13 +81,13 @@ export async function createDoctor(hospital: { hospitalId: string; adminToken: s
     await api().post(`/api/v1/hospitals/${hospital.hospitalId}/doctors/${session.id}/verification`).set(bearer(hospital.adminToken)).send({ decision: 'VERIFIED' }).expect(200);
   }
   if (opts.onDuty) await api().post('/api/v1/doctors/me/duty').set(bearer(session.token)).send({ onDuty: true }).expect(200);
-  return { email, token: session.token, id: session.id };
+  return { email, token: session.token, id: session.id, secret: session.secret };
 }
 
-export async function createPlatformAdmin() {
-  const email = uniqueEmail('admin');
+export async function createPlatformAdmin(role: 'ADMIN' | 'SUPER_ADMIN' = 'ADMIN') {
+  const email = uniqueEmail(role === 'SUPER_ADMIN' ? 'super' : 'admin');
   await prisma.user.create({
-    data: { email, firstName: 'Root', lastName: 'Admin', role: 'PLATFORM_ADMIN', status: 'ACTIVE', emailVerifiedAt: new Date(), passwordHash: await hashPassword(PASSWORD) },
+    data: { email, firstName: 'Root', lastName: 'Admin', role, status: 'ACTIVE', emailVerifiedAt: new Date(), passwordHash: await hashPassword(PASSWORD) },
   });
   return { email, ...(await loginWithMfa(email)) };
 }
