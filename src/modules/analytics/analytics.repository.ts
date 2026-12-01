@@ -342,7 +342,7 @@ export async function revenue(r: ResolvedRange) {
 export async function attention() {
   const [hospitals, doctors, overdue, failed] = await Promise.all([
     prisma.hospital.findMany({ where: { verificationStatus: 'PENDING' }, orderBy: { createdAt: 'asc' }, take: 50, select: { id: true, name: true, state: true, createdAt: true, _count: { select: { documents: true } } } }),
-    prisma.doctorProfile.findMany({ where: { verificationStatus: 'PENDING', user: { status: 'ACTIVE' } }, orderBy: { createdAt: 'asc' }, take: 50, include: { user: { select: { firstName: true, lastName: true, memberships: { select: { hospital: { select: { name: true } } } } } } } }),
+    prisma.doctorProfile.findMany({ where: { verificationStatus: 'PENDING', user: { status: 'ACTIVE' } }, orderBy: { createdAt: 'asc' }, take: 50, include: { user: { select: { firstName: true, lastName: true, memberships: { where: { endedAt: null }, select: { hospital: { select: { name: true } } } } } } } }),
     prisma.handoff.findMany({ where: { status: { in: ['PENDING', 'ESCALATED'] }, slaDeadline: { lt: new Date() } }, orderBy: { createdAt: 'asc' }, take: 50, include: { encounter: { select: { id: true, title: true } } } }),
     prisma.payment.count({ where: { status: 'FAILED', createdAt: { gte: new Date(Date.now() - 7 * 86400_000) } } }),
   ]);
