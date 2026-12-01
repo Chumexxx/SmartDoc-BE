@@ -64,6 +64,17 @@ const schema = z.object({
 
   STORAGE_DRIVER: z.enum(['local']).default('local'),
   STORAGE_LOCAL_DIR: z.string().default('./storage'),
+
+  // Logging and error reporting
+  /** trace | debug | info | warn | error | fatal | silent. Default: debug in development, info in production, silent in tests. */
+  LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent']).optional(),
+  /** Sentry project DSN. Empty = error reporting off (development). Set it in production and staging. */
+  SENTRY_DSN: z.string().url().optional().or(z.literal('').transform(() => undefined)),
+  SENTRY_ENVIRONMENT: z.string().optional(),
+  /** Share of requests traced for performance (0 to 1). Errors are always reported. */
+  SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0),
+  /** Build or git SHA, so errors show which release they came from. */
+  RELEASE: z.string().optional(),
 });
 
 const parsed = schema.safeParse(process.env);

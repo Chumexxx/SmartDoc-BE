@@ -23,6 +23,7 @@ This repository is the backend. It is one of three:
 - [How a consultation flows](#how-a-consultation-flows)
 - [Who can see a patient's record](#who-can-see-a-patients-record)
 - [Admin console and analytics](#admin-console-and-analytics)
+- [Logging and error reporting](#logging-and-error-reporting)
 - [Audit trail](#audit-trail)
 - [Security model](#security-model)
 - [Project layout](#project-layout)
@@ -88,6 +89,7 @@ Other settings worth knowing about:
 - `CARE_ACCESS_DAYS` (default 30) sets how long doctors keep access to a patient's record after a consultation closes. See [Who can see a patient's record](#who-can-see-a-patients-record).
 - `ADMIN_IP_ALLOWLIST` limits `/api/v1/admin/*` to the listed IPs.
 - `AI_MODEL` selects the Claude model.
+- `LOG_LEVEL`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` and `RELEASE` control logging and error reporting. See [Logging and error reporting](#logging-and-error-reporting).
 
 ## Scripts
 
@@ -181,6 +183,30 @@ Everything under `/api/v1/admin/*` requires the `ADMIN` or `SUPER_ADMIN` role, t
 | `export?table=` | Any table as CSV. Exports are audited, and cells are protected against spreadsheet formula injection |
 
 Sections are cached for 60 seconds. They return aggregates only; no patient can be identified from them.
+
+## Logging and error reporting
+
+**Logs.** [pino](https://getpino.io) writes structured logs:
+
+| Environment | Default level | Format |
+|---|---|---|
+| Development | `debug` | Readable colour output |
+| Production | `info` | One JSON line per event, ready for any log platform (Better Stack, Datadog, Grafana Loki, CloudWatch) |
+| Tests | `silent` | None. Set `LOG_LEVEL=info` to debug a test run |
+
+Every request gets an id. It is returned in the `X-Request-Id` header, written on the access-log line, and included in every 500 response. A user who reports an error can quote it, and that leads straight to the log line and the Sentry event. A valid incoming `X-Request-Id` (from a proxy or load balancer) is kept. Access lines also carry the user id and role, the status code and the response time, and use `warn` for 4xx responses and `error` for 5xx.
+
+Health data never reaches the logs. Request bodies are not logged, URLs are logged without their query string (signed file links carry signatures), and passwords, tokens, one-time codes, message text and transcripts are redacted wherever they appear in a log object.
+
+**Error reporting.** Set `SENTRY_DSN` in staging and production. Reported events are:
+
+- unexpected errors in requests, that is anything that becomes a 500. Expected outcomes (validation errors, 4xx responses) are not reported;
+- failed background jobs (handoff SLA sweep, support sweep), tagged with the job name;
+- crashes: an unhandled rejection or uncaught exception is logged as `fatal`, reported and flushed, and then the process exits so your process manager restarts it cleanly.
+
+Events are scrubbed before they leave the server: no request bodies, cookies, query strings, auth or support-token headers, stack-frame variables, database query values or AI prompts. The user is identified by id and role only. Set `RELEASE` to the git SHA so each error shows the release it came from, and `SENTRY_ENVIRONMENT=staging` on staging.
+
+The web and mobile apps report their own errors to Sentry too. See their READMEs (`VITE_SENTRY_DSN`, `EXPO_PUBLIC_SENTRY_DSN`).
 
 ## Audit trail
 

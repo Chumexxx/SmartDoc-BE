@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -5,7 +6,7 @@ import cookieParser from 'cookie-parser';
 import { pinoHttp } from 'pino-http';
 import { OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { env } from './config/env.js';
-import { logger } from './utils/logger.js';
+import { logger, safePath } from './utils/logger.js';
 import { errorHandler, notFoundHandler } from './errors/error-handler.js';
 import { registry } from './routes/define-route.js';
 import { apiRouter } from './routes/index.js';
@@ -39,7 +40,26 @@ export function createApp() {
       credentials: true,
     }),
   );
-  app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === '/health' }, serializers: { req: (r) => ({ method: r.method, url: r.url }) } }));
+  // One access-log line per request, tagged with a request id that is also returned in X-Request-Id and in 500
+  // responses, so a user's report ("request id ...") leads straight to the log line and the Sentry event.
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId(req, res) {
+        const incoming = req.headers['x-request-id'];
+        const id = typeof incoming === 'string' && /^[\w-]{8,64}$/.test(incoming) ? incoming : randomUUID();
+        res.setHeader('X-Request-Id', id);
+        return id;
+      },
+      autoLogging: { ignore: (req) => req.url === '/health' },
+      customLogLevel: (_req, res, err) => (err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info'),
+      customProps: (req) => {
+        const auth = (req as express.Request).auth;
+        return auth ? { userId: auth.userId, role: auth.role } : {};
+      },
+      serializers: { req: (r) => ({ id: r.id, method: r.method, url: safePath(r.url) }), res: (r) => ({ statusCode: r.statusCode }) },
+    }),
+  );
 
   // The payment webhook must see the raw body to verify Paystack's signature, so it is mounted before JSON parsing.
   app.post('/api/v1/payments/paystack/webhook', express.raw({ type: 'application/json', limit: '1mb' }), paystackWebhook);
