@@ -1,4 +1,4 @@
-import type { CtxOf } from '../routes/define-route.js';
+import type { CtxOf } from '../models/handler-context.model.js';
 import { sendJsonDownload } from '../utils/http-response.js';
 import { usersService as svc } from '../services/users.service.js';
 import type { accessLog, deleteAccount, deletionPreviewContract, exportData, getMe, grantConsent, listConsents, revokeConsent, updateMe } from '../dtos/users.dto.js';

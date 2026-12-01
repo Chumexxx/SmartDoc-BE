@@ -1,23 +1,15 @@
 import type { MembershipRole } from '@prisma/client';
 import { parse } from 'csv-parse/sync';
 import XLSX from 'xlsx';
-import { z } from 'zod';
 import { membershipsRepository as repo } from '../repositories/memberships.repository.js';
 import { randomToken, sha256 } from '../security/crypto.js';
 import { sendEmail } from '../integrations/email.js';
 import { env } from '../config/env.js';
 import { badRequest, conflict } from '../errors/app-error.js';
+import { inviteInput, type InviteInput } from '../dtos/hospitals.dto.js';
 
 const INVITE_TTL_DAYS = 7;
 
-export const inviteInput = z.object({
-  email: z.email().max(254).transform((v) => v.toLowerCase().trim()),
-  firstName: z.string().trim().min(1).max(100),
-  lastName: z.string().trim().min(1).max(100),
-  role: z.enum(['ADMIN', 'DOCTOR']).default('DOCTOR'),
-  specialty: z.string().trim().max(100).optional(),
-});
-export type InviteInput = z.output<typeof inviteInput>;
 
 /**
  * Invitations replace the old practice of creating accounts with generated passwords and emailing

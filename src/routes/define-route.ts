@@ -1,4 +1,4 @@
-import { Router, type Request, type RequestHandler, type Response } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { z, type ZodType } from 'zod';
 import { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import type { Permission } from '../security/permissions.js';
@@ -10,44 +10,16 @@ import {
   requireAuth,
   type AuthContext,
 } from '../middleware/auth.middleware.js';
-import { requestMeta, type RequestMeta } from '../models/request.model.js';
+import { requestMeta } from '../models/request.model.js';
+import type { HandlerContext } from '../models/handler-context.model.js';
+
+export type { Contract, CtxOf, PublicCtxOf, ResOf, HandlerContext } from '../models/handler-context.model.js';
 
 export const registry = new OpenAPIRegistry();
 registry.registerComponent('securitySchemes', 'bearer', { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' });
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 type AnyObject = z.ZodObject<z.ZodRawShape>;
-
-type Infer<T> = T extends ZodType ? z.output<T> : undefined;
-
-/**
- * A route's contract: the zod schemas for what it accepts and returns. DTO files export contracts; routes spread them
- * into defineRoute, and controllers type their arguments and results from them with CtxOf / ResOf.
- */
-export interface Contract {
-  params?: AnyObject;
-  query?: AnyObject;
-  body?: ZodType;
-  response?: ZodType;
-}
-type Pick_<C, K extends string> = C extends { [k in K]: infer T } ? T : undefined;
-/** Handler context for a signed-in route with this contract. */
-export type CtxOf<C, A = AuthContext> = HandlerContext<Pick_<C, 'params'>, Pick_<C, 'query'>, Pick_<C, 'body'>, A>;
-/** Handler context for a public route (the caller may be anonymous). */
-export type PublicCtxOf<C> = CtxOf<C, AuthContext | undefined>;
-/** What a handler for this contract returns. */
-export type ResOf<C> = Pick_<C, 'response'> extends ZodType ? z.input<Pick_<C, 'response'>> : unknown;
-
-export interface HandlerContext<P, Q, B, A> {
-  params: Infer<P>;
-  query: Infer<Q>;
-  body: Infer<B>;
-  auth: A;
-  /** Who is calling and from where, for services to record in the audit trail. */
-  meta: RequestMeta;
-  req: Request;
-  res: Response;
-}
 
 interface RouteDef<P extends AnyObject | undefined, Q extends AnyObject | undefined, B extends ZodType | undefined, R extends ZodType | undefined, Pub extends boolean> {
   method: Method;
@@ -145,12 +117,6 @@ export function defineRoute<
   });
 }
 
-export const idParam = z.object({ id: z.uuid() });
-
-export const pageQuery = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20),
-});
 
 export const paginate = (q: { page: number; pageSize: number }) => ({ skip: (q.page - 1) * q.pageSize, take: q.pageSize });
 

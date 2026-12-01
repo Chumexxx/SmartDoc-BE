@@ -866,10 +866,13 @@ model HelpArticle {
   updatedById  String?                 @db.Uuid
   createdAt    DateTime                @default(now())
   updatedAt    DateTime                @updatedAt
-  searchVector Unsupported("tsvector")?
+  /// Full-text search. A GENERATED ALWAYS column created in migration 20261202150000_support_help; Prisma can't
+  /// express generated columns, so dbgenerated() marks it as database-owned and stops migrate from altering it.
+  searchVector Unsupported("tsvector")?   @default(dbgenerated())
   feedback     HelpArticleFeedback[]
 
   @@index([status, category])
+  @@index([searchVector], type: Gin)
 }
 
 model HelpArticleFeedback {

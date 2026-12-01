@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import type { CtxOf } from '../routes/define-route.js';
+import type { CtxOf } from '../models/handler-context.model.js';
 import { paymentsService as svc } from '../services/payments.service.js';
 import type { checkPayment, startPayment } from '../dtos/payments.dto.js';
 

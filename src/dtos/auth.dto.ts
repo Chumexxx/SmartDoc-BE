@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { languageEnum, meDto } from './users.dto.js';
-import { passwordSchema } from '../services/password.service.js';
+import { passwordSchema } from './common.dto.js';
 
 const ok = z.object({ ok: z.literal(true) });
 export const emailField = z.email().max(254).transform((v) => v.toLowerCase().trim());

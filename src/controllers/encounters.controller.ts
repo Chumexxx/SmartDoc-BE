@@ -1,4 +1,4 @@
-import type { CtxOf } from '../routes/define-route.js';
+import type { CtxOf } from '../models/handler-context.model.js';
 import { encountersService as svc } from '../services/encounters.service.js';
 import type { closeEncounter, getEncounter, listEncounters, listMessages, markRead, requestDoctorContract, sendAttachment, sendText, startEncounter } from '../dtos/encounters.dto.js';
 

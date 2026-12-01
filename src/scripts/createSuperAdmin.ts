@@ -10,7 +10,8 @@
  */
 import { parseArgs } from 'node:util';
 import { prisma } from '../database/prisma.js';
-import { hashPassword, passwordSchema } from '../services/password.service.js';
+import { hashPassword } from '../services/password.service.js';
+import { passwordSchema } from '../dtos/common.dto.js';
 import { audit } from '../services/audit.service.js';
 
 const { values } = parseArgs({ options: { email: { type: 'string' }, first: { type: 'string' }, last: { type: 'string' } } });

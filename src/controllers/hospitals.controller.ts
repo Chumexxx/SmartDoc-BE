@@ -1,4 +1,4 @@
-import type { CtxOf, PublicCtxOf } from '../routes/define-route.js';
+import type { CtxOf, PublicCtxOf } from '../models/handler-context.model.js';
 import { hospitalsService as svc } from '../services/hospitals.service.js';
 import type {
   cancelInvite,

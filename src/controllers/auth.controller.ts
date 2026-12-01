@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { env } from '../config/env.js';
-import type { CtxOf, PublicCtxOf } from '../routes/define-route.js';
+import type { CtxOf, PublicCtxOf } from '../models/handler-context.model.js';
 import { REFRESH_TTL_DAYS } from '../services/token.service.js';
 import { authService as svc, type SessionView } from '../services/auth.service.js';
 import { mfaSettingsService as mfa } from '../services/mfa-settings.service.js';

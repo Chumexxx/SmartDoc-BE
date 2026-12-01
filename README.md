@@ -98,7 +98,7 @@ Other settings worth knowing about:
 | `npm test` | Vitest + supertest against `TEST_DATABASE_URL` (migrated automatically) |
 | `npm run lint` / `npm run typecheck` | ESLint / `tsc --noEmit` |
 | `npm run db:deploy` | Apply migrations |
-| `npm run db:migrate` | Create a migration during development |
+| `npm run db:migrate:new` | Create a new migration after changing `prisma/schema.prisma` (development only; prompts for a name) |
 | `npm run db:seed` | Demo data (see above) |
 | `npm run openapi:write` | Write `openapi.json` for the web and mobile clients |
 | `npm run superadmin:create` | Create the super admin |

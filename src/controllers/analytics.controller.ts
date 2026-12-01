@@ -1,4 +1,4 @@
-import type { CtxOf } from '../routes/define-route.js';
+import type { CtxOf } from '../models/handler-context.model.js';
 import { sendCsv } from '../utils/csv.js';
 import { analyticsService as svc } from '../services/analytics.service.js';
 import type { clinicalContract, exportContract, funnelContract, geographyContract, leaderboardsContract, operationsContract, overviewContract, revenueContract } from '../dtos/analytics.dto.js';

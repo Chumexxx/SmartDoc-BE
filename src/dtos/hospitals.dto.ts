@@ -2,10 +2,20 @@ import { z } from 'zod';
 import type { Hospital } from '@prisma/client';
 import { auditFilters, auditRowDto } from './audit.dto.js';
 import { encounterStatusEnum, encounterSummaryDto, triageLevelEnum } from './encounters.dto.js';
-import { inviteInput } from '../services/invites.service.js';
 
 const ok = z.object({ ok: z.literal(true) });
 const page = { page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(20) };
+
+/** One invitation (form or roster row). */
+export const inviteInput = z.object({
+  email: z.email().max(254).transform((v) => v.toLowerCase().trim()),
+  firstName: z.string().trim().min(1).max(100),
+  lastName: z.string().trim().min(1).max(100),
+  role: z.enum(['ADMIN', 'DOCTOR']).default('DOCTOR'),
+  specialty: z.string().trim().max(100).optional(),
+});
+export type InviteInput = z.output<typeof inviteInput>;
+
 export const hospitalParam = z.object({ hospitalId: z.uuid() });
 
 export const hospitalCardDto = z.object({

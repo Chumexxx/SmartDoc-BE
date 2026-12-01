@@ -1,4 +1,4 @@
-import type { CtxOf } from '../routes/define-route.js';
+import type { CtxOf } from '../models/handler-context.model.js';
 import { doctorsService as svc } from '../services/doctors.service.js';
 import type { addSlots, doctorAvailability, listDoctors, myHospitals, removeSlot, resignHospital, setDuty, updateDoctorProfile } from '../dtos/doctors.dto.js';
 

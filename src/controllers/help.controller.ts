@@ -1,4 +1,4 @@
-import type { CtxOf, PublicCtxOf } from '../routes/define-route.js';
+import type { CtxOf, PublicCtxOf } from '../models/handler-context.model.js';
 import { helpService as svc } from '../services/help.service.js';
 import type { adminCreateArticle, adminDeleteArticle, adminGetArticle, adminListArticles, adminUpdateArticle, helpArticle, helpArticles, helpFeedback, helpHome } from '../dtos/help.dto.js';
 

@@ -1,4 +1,4 @@
-import type { CtxOf } from '../routes/define-route.js';
+import type { CtxOf } from '../models/handler-context.model.js';
 import { adminService as svc } from '../services/admin.service.js';
 import type {
   addUserNote,

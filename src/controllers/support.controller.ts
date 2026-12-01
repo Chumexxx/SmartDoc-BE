@@ -1,4 +1,4 @@
-import type { CtxOf, PublicCtxOf } from '../routes/define-route.js';
+import type { CtxOf, PublicCtxOf } from '../models/handler-context.model.js';
 import { supportService as svc } from '../services/support.service.js';
 import type { contactForm, emergencyCheck, myTicket, myTickets, openTicket, publicReply, publicTicket, rateTicket, replyToTicket, resolveTicket, supportContext, uploadSupportFile } from '../dtos/support.dto.js';
 

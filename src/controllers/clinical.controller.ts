@@ -1,4 +1,4 @@
-import type { CtxOf } from '../routes/define-route.js';
+import type { CtxOf } from '../models/handler-context.model.js';
 import { sendFile } from '../utils/http-response.js';
 import { clinicalService } from '../services/clinical.service.js';
 import { prescriptionsService } from '../services/prescriptions.service.js';

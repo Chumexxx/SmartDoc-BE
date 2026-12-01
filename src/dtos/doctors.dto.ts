@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { idParam } from '../routes/define-route.js';
+import { idParam } from './common.dto.js';
 
 const languageEnum = z.enum(['en', 'pcm', 'yo', 'ha', 'ig']);
 

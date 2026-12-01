@@ -1,4 +1,4 @@
-import type { CtxOf, PublicCtxOf } from '../routes/define-route.js';
+import type { CtxOf, PublicCtxOf } from '../models/handler-context.model.js';
 import { sendFile } from '../utils/http-response.js';
 import { filesService as svc } from '../services/files.service.js';
 import type { downloadFile, getFileUrl } from '../dtos/files.dto.js';

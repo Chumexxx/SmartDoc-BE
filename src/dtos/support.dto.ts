@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { metricDto } from '../utils/metrics.js';
 import { rangeDto, rangeQuery } from '../utils/date-range.js';
 import { MESSAGE_MAX, SUPPORT_CATEGORIES } from '../config/support.config.js';
-import { QUEUE_VIEWS } from '../services/support-desk.service.js';
+import { QUEUE_VIEWS } from '../models/support.model.js';
 
 const idParam = z.object({ id: z.uuid() });
 const ok = z.object({ ok: z.literal(true) });

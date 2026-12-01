@@ -1,4 +1,4 @@
-import type { CtxOf } from '../routes/define-route.js';
+import type { CtxOf } from '../models/handler-context.model.js';
 import { supportDeskService as desk } from '../services/support-desk.service.js';
 import { supportMetricsService } from '../services/support-metrics.service.js';
 import type { createCanned, deleteCanned, deskBulk, deskMerge, deskMetrics, deskNote, deskQueue, deskReply, deskTicket, deskUpdate, listCanned, renderCanned, updateCanned } from '../dtos/support.dto.js';

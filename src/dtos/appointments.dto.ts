@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { idParam } from '../routes/define-route.js';
+import { idParam } from './common.dto.js';
 import { personDto, toPersonDto } from './users.dto.js';
 import type { AppointmentWithPeople } from '../models/appointments.model.js';
 

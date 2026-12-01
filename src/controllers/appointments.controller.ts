@@ -1,4 +1,4 @@
-import type { CtxOf } from '../routes/define-route.js';
+import type { CtxOf } from '../models/handler-context.model.js';
 import { appointmentsService as svc } from '../services/appointments.service.js';
 import type { bookAppointment, changeAppointment, listAppointments } from '../dtos/appointments.dto.js';
 

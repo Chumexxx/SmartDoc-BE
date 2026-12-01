@@ -1,4 +1,4 @@
-import type { CtxOf } from '../routes/define-route.js';
+import type { CtxOf } from '../models/handler-context.model.js';
 import { notificationsService as svc } from '../services/notifications.service.js';
 import type { listNotifications, markNotificationsRead, registerDevice, removeDevice } from '../dtos/notifications.dto.js';
 

@@ -5,15 +5,13 @@ import { notify } from './notifications.service.js';
 import { SUPPORT_CATEGORIES } from '../config/support.config.js';
 import { renderTemplate } from '../rules/support.rules.js';
 import { supportRepository as repo } from '../repositories/support.repository.js';
-import { isOpen, OPEN_STATUSES, type QueueTicket } from '../models/support.model.js';
+import { isOpen, OPEN_STATUSES, QUEUE_VIEWS, type QueueTicket, type QueueView } from '../models/support.model.js';
 import { addSupportMessage, staffSla, supportContextFor, systemNote, tellRequester } from './support.service.js';
 import type { RequestMeta } from '../models/request.model.js';
 import type { BodyOf } from '../models/contract.model.js';
 import { toCannedDto, type deskBulk, type deskReply, type deskUpdate } from '../dtos/support.dto.js';
 import { audit } from './audit.service.js';
 
-export const QUEUE_VIEWS = ['mine', 'unassigned', 'open', 'urgent', 'breached', 'waiting', 'resolved', 'all'] as const;
-export type QueueView = (typeof QUEUE_VIEWS)[number];
 const PRIORITY_RANK = { URGENT: 0, HIGH: 1, NORMAL: 2, LOW: 3 } as const;
 const SLA_RANK = { breached: 0, due_soon: 1, ok: 2, paused: 3, done: 4 } as const;
 

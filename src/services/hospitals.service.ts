@@ -11,7 +11,8 @@ import { toEncounterSummary } from '../dtos/encounters.dto.js';
 import { ageFrom } from '../dtos/patients.dto.js';
 import { DOC_TYPES, ROSTER_TYPES, putObject, sniffType } from '../integrations/storage.js';
 import { closeHospital } from './account-deletion.service.js';
-import { createInvite, parseRoster, type InviteInput } from './invites.service.js';
+import { createInvite, parseRoster } from './invites.service.js';
+import type { InviteInput } from '../dtos/hospitals.dto.js';
 import { endMembership } from './memberships.service.js';
 import { hospitalsRepository as repo } from '../repositories/hospitals.repository.js';
 

@@ -17,3 +17,7 @@ export type QueueTicket = Prisma.SupportTicketGetPayload<{ include: typeof suppo
 
 export const OPEN_STATUSES: SupportStatus[] = ['OPEN', 'IN_PROGRESS', 'WAITING_ON_USER'];
 export const isOpen = (s: SupportStatus) => OPEN_STATUSES.includes(s);
+
+/** The support desk's queue views (tabs), each with its own count. */
+export const QUEUE_VIEWS = ['mine', 'unassigned', 'open', 'urgent', 'breached', 'waiting', 'resolved', 'all'] as const;
+export type QueueView = (typeof QUEUE_VIEWS)[number];
