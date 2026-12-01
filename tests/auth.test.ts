@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 import { authenticator } from 'otplib';
 import { api, bearer, createPatient, createHospital, lastCodeFor, login, PASSWORD, uniqueEmail } from './helpers.js';
 import { sentEmails } from '../src/integrations/email.js';
-import { prisma } from '../src/core/database/prisma.js';
+import { prisma } from '../src/database/prisma.js';
 import { env } from '../src/config/env.js';
 
 describe('auth', () => {

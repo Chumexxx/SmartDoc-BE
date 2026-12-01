@@ -2,12 +2,12 @@ import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
 import { z } from 'zod';
 import { env } from '../config/env.js';
-import { verifyAccessToken } from '../modules/auth/token.service.js';
-import { MFA_REQUIRED_ROLES } from '../core/access/permissions.js';
-import { canAccessEncounter, hospitalIdsWhere } from '../core/access/policies.js';
+import { verifyAccessToken } from '../services/token.service.js';
+import { MFA_REQUIRED_ROLES } from '../security/permissions.js';
+import { canAccessEncounter, hospitalIdsWhere } from '../security/policies.js';
 import type { AuthContext } from '../middleware/auth.middleware.js';
-import { accessRepository } from '../core/access/access.repository.js';
-import { logger } from '../core/logging/logger.js';
+import { accessRepository } from '../repositories/access.repository.js';
+import { logger } from '../utils/logger.js';
 
 /**
  * Rooms:

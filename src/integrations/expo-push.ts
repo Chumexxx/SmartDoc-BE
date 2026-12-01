@@ -1,5 +1,5 @@
 import { env } from '../config/env.js';
-import { logger } from '../core/logging/logger.js';
+import { logger } from '../utils/logger.js';
 
 /** Expo push service: delivers to both iOS and Android tokens issued by expo-notifications. */
 export interface PushMessage {

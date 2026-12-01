@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { api, bearer, createDoctor, createHospital, createPatient, createPlatformAdmin } from './helpers.js';
-import { prisma } from '../src/core/database/prisma.js';
-import { verifyChain, stableStringify } from '../src/modules/audit/audit.service.js';
+import { prisma } from '../src/database/prisma.js';
+import { verifyChain, stableStringify } from '../src/services/audit.service.js';
 
 describe('audit trail', () => {
   it('chains every new entry to the previous one', async () => {

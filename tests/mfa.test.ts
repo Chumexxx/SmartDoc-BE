@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { authenticator } from 'otplib';
 import { api, bearer, createPatient, createPlatformAdmin, login, PASSWORD } from './helpers.js';
-import { prisma } from '../src/core/database/prisma.js';
+import { prisma } from '../src/database/prisma.js';
 import { env } from '../src/config/env.js';
 import { sentEmails } from '../src/integrations/email.js';
 

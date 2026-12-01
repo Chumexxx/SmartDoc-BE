@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { api, bearer, createDoctor, createHospital, createPatient } from './helpers.js';
-import { prisma } from '../src/core/database/prisma.js';
+import { prisma } from '../src/database/prisma.js';
 import { env } from '../src/config/env.js';
 
 type Doc = { token: string; id: string };

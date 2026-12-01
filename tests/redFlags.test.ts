@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { screenRedFlags } from '../src/modules/triage/red-flags.rules.js';
-import { mostSevere } from '../src/modules/triage/triage.model.js';
+import { screenRedFlags } from '../src/rules/red-flags.rules.js';
+import { mostSevere } from '../src/models/triage.model.js';
 
 describe('red-flag screen', () => {
   const red: [string, string, string][] = [

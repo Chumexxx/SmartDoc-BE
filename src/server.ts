@@ -1,8 +1,8 @@
 import { createServer } from 'node:http';
 import { env } from './config/env.js';
 import { createApp } from './app.js';
-import { logger } from './core/logging/logger.js';
-import { prisma } from './core/database/prisma.js';
+import { logger } from './utils/logger.js';
+import { prisma } from './database/prisma.js';
 import { closeRealtime, initRealtime } from './realtime/socket.js';
 import { startJobs, stopJobs } from './jobs/queue.js';
 

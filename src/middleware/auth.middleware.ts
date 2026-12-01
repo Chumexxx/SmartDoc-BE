@@ -1,9 +1,9 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { Role } from '@prisma/client';
-import { verifyAccessToken } from '../modules/auth/token.service.js';
-import { hasPermission, MFA_REQUIRED_ROLES, type Permission } from '../core/access/permissions.js';
-import { forbidden, unauthorized, AppError } from '../core/errors/app-error.js';
-import { accessRepository } from '../core/access/access.repository.js';
+import { verifyAccessToken } from '../services/token.service.js';
+import { hasPermission, MFA_REQUIRED_ROLES, type Permission } from '../security/permissions.js';
+import { forbidden, unauthorized, AppError } from '../errors/app-error.js';
+import { accessRepository } from '../repositories/access.repository.js';
 import { env } from '../config/env.js';
 
 export interface AuthContext {

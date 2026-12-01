@@ -1,7 +1,7 @@
 import { env } from '../config/env.js';
-import { AppError } from '../core/errors/app-error.js';
-import { hmacSha512Hex, safeEqual } from '../core/security/crypto.js';
-import { logger } from '../core/logging/logger.js';
+import { AppError } from '../errors/app-error.js';
+import { hmacSha512Hex, safeEqual } from '../security/crypto.js';
+import { logger } from '../utils/logger.js';
 
 /** Paystack (payments) API client. Without a secret key the app uses a development-only completion link instead. */
 const PAYSTACK = 'https://api.paystack.co';

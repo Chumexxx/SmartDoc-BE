@@ -9,9 +9,9 @@
  * users to platform admin; platform admins cannot create other admins or touch the super admin.
  */
 import { parseArgs } from 'node:util';
-import { prisma } from '../core/database/prisma.js';
-import { hashPassword, passwordSchema } from '../modules/auth/password.service.js';
-import { audit } from '../modules/audit/audit.service.js';
+import { prisma } from '../database/prisma.js';
+import { hashPassword, passwordSchema } from '../services/password.service.js';
+import { audit } from '../services/audit.service.js';
 
 const { values } = parseArgs({ options: { email: { type: 'string' }, first: { type: 'string' }, last: { type: 'string' } } });
 const password = process.env.SMARTDOC_SUPERADMIN_PASSWORD ?? '';

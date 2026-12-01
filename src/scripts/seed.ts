@@ -14,12 +14,12 @@ import { writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import type { Prisma, User } from '@prisma/client';
 import { env } from '../config/env.js';
-import { prisma } from '../core/database/prisma.js';
-import { encrypt } from '../core/security/crypto.js';
-import { hashPassword } from '../modules/auth/password.service.js';
-import { seedHelpContent } from '../modules/help/help.content.js';
-import { supportService } from '../modules/support/support.service.js';
-import { supportDeskService } from '../modules/support/support-desk.service.js';
+import { prisma } from '../database/prisma.js';
+import { encrypt } from '../security/crypto.js';
+import { hashPassword } from '../services/password.service.js';
+import { seedHelpContent } from '../database/seeds/help.seed.js';
+import { supportService } from '../services/support.service.js';
+import { supportDeskService } from '../services/support-desk.service.js';
 
 if (env.isProd) throw new Error('Refusing to seed a production database');
 
