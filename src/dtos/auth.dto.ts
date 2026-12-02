@@ -116,3 +116,27 @@ export const acceptInvite = {
   response: ok,
 };
 export const joinInvite = { params: inviteToken, response: z.object({ ok: z.literal(true), hospitalId: z.string(), hospitalName: z.string() }) };
+
+// ─── Other ways to sign in (patients) ─────────────────────────────────────
+const signInResult = login.response;
+export const phoneStart = { body: z.object({ phone: nigerianPhone }).strict(), response: z.object({ message: z.string() }) };
+export const phoneVerify = { body: z.object({ phone: nigerianPhone, code: sixDigits }).strict(), response: signInResult };
+export const magicLink = { body: z.object({ token: z.string().min(20).max(200) }).strict(), response: signInResult };
+export const providerParam = z.object({ provider: z.enum(['google', 'apple']) });
+export const socialSignIn = {
+  params: providerParam,
+  body: z
+    .object({
+      idToken: z.string().min(20).max(5000),
+      /** Needed the first time (a new account). If missing, the API answers 400 TERMS_REQUIRED. */
+      acceptTerms: z.boolean().optional(),
+      /** Apple gives the app the name only once, on first sign-in. */
+      firstName: name.optional(),
+      lastName: name.optional(),
+      preferredLanguage: languageEnum.optional(),
+    })
+    .strict(),
+  response: signInResult,
+};
+export const linkSocial = { params: providerParam, body: z.object({ idToken: z.string().min(20).max(5000) }).strict(), response: meDto };
+export const signInOptions = { response: z.object({ google: z.boolean(), apple: z.boolean(), phone: z.boolean(), whatsappNumber: z.string().nullable() }) };

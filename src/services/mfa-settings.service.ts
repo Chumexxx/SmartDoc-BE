@@ -39,7 +39,7 @@ export const mfaSettingsService = {
   async setup(userId: string) {
     const user = await repo.byIdOrThrow(userId);
     if (user.mfaEnabledAt) throw conflict('Two-step verification is already on. To move to a new phone, use "Change authenticator".');
-    const { secret, secretEnc, otpauthUrl } = newMfaSecret(user.email);
+    const { secret, secretEnc, otpauthUrl } = newMfaSecret(user.email ?? user.phone ?? user.firstName);
     await repo.update(user.id, { mfaSecretEnc: secretEnc, mfaLastStep: null });
     return { otpauthUrl, secret };
   },
@@ -70,7 +70,7 @@ export const mfaSettingsService = {
 
   async changeStart(meta: RequestMeta, userId: string, body: Reauth) {
     const { user, usedRecovery } = await reauthenticate(userId, body);
-    const { secret, secretEnc, otpauthUrl } = newMfaSecret(user.email);
+    const { secret, secretEnc, otpauthUrl } = newMfaSecret(user.email ?? user.phone ?? user.firstName);
     await repo.update(user.id, { mfaPendingSecretEnc: secretEnc });
     if (usedRecovery) await audit(meta, { action: 'auth.mfa.recovery_used', resourceType: 'user', resourceId: userId });
     return { otpauthUrl, secret };

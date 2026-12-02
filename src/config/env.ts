@@ -58,11 +58,31 @@ const schema = z.object({
   RECORDING_S3_ACCESS_KEY: z.string().default(''),
   RECORDING_S3_SECRET: z.string().default(''),
 
+  // WhatsApp (Meta Cloud API). Empty = messages are logged instead of sent (development).
+  WHATSAPP_ACCESS_TOKEN: z.string().default(''),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().default(''),
+  WHATSAPP_BUSINESS_ACCOUNT_ID: z.string().default(''),
+  /** Checks that webhooks really come from Meta. Required in production. */
+  WHATSAPP_APP_SECRET: z.string().default(''),
+  /** Any value you choose; Meta sends it back once when you connect the webhook. */
+  WHATSAPP_VERIFY_TOKEN: z.string().default(''),
+  WHATSAPP_API_VERSION: z.string().default('v23.0'),
+  /** The number patients message, shown in the apps (e.g. +2348000000000). */
+  WHATSAPP_DISPLAY_NUMBER: z.string().default(''),
+
+  // Social sign-in (patients). Comma-separated OAuth client ids: web, Android and iOS.
+  GOOGLE_CLIENT_IDS: csv,
+  /** Apple: the iOS bundle id (and a Services ID if Apple sign-in is used on the web). */
+  APPLE_CLIENT_IDS: csv,
+
   PAYSTACK_SECRET_KEY: z.string().default(''),
   DEFAULT_CONSULTATION_FEE_KOBO: z.coerce.number().int().positive().default(500000),
   // How long after a consultation closes its doctor (and that hospital's doctors) keep access to the patient's record
   CARE_ACCESS_DAYS: z.coerce.number().int().min(0).max(365).default(30),
 
+  // Email: Resend (EMAIL_PROVIDER=resend + RESEND_API_KEY) or any SMTP server. Neither set = printed to the console.
+  EMAIL_PROVIDER: z.enum(['smtp', 'resend']).default('smtp'),
+  RESEND_API_KEY: z.string().default(''),
   SMTP_HOST: z.string().default(''),
   SMTP_PORT: z.coerce.number().int().default(587),
   SMTP_USER: z.string().default(''),

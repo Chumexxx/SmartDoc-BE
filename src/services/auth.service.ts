@@ -60,7 +60,7 @@ const ignoreCooldown = (err: unknown) => {
   if (!(err instanceof AppError && err.status === 429)) throw err;
 };
 
-export async function securityEmail(user: { email: string; firstName: string }, subject: string, what: string) {
+export async function securityEmail(user: { email: string | null; firstName: string }, subject: string, what: string) {
   await sendEmail({ to: user.email, subject, text: `Hi ${user.firstName},\n\n${what}\n\nIf this wasn't you, reset your password immediately and contact SmartDoc support.` });
 }
 
@@ -74,7 +74,7 @@ export const authService = {
     if (input.phone && (await repo.byPhone(input.phone))) throw conflict('This phone number is already linked to an account');
     const user = await repo.createPatient({ email: input.email, phone: input.phone, passwordHash: await hashPassword(input.password), firstName: input.firstName, lastName: input.lastName, preferredLanguage: input.preferredLanguage });
     await sendVerificationCode(user);
-    return { email: user.email, message: REGISTERED_MESSAGE };
+    return { email: input.email, message: REGISTERED_MESSAGE };
   },
 
   /**
@@ -107,7 +107,7 @@ export const authService = {
         text: `Hello,\n\nSomeone has registered ${facility.name} (facility code ${facility.facilityCode}) on SmartDoc, the telehealth service, using the email ${user.email}. SmartDoc will check the registration before the hospital can receive patients.\n\nIf your facility did not do this, please reply to this email or contact support@smartdoc.ng so we can stop it.`,
       }).catch(() => undefined);
     }
-    return { email: user.email, message: REGISTERED_MESSAGE };
+    return { email: admin.email, message: REGISTERED_MESSAGE };
   },
 
   async verifyEmail(meta: RequestMeta, email: string, code: string) {

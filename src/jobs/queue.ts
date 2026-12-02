@@ -4,6 +4,7 @@ import { logger } from '../utils/logger.js';
 import { reportError } from '../integrations/sentry.js';
 import { escalateOverdueHandoffs } from '../services/handoffs.service.js';
 import { escalateSupport, tidySupport } from '../services/support.service.js';
+import { careService } from '../services/care.service.js';
 
 let boss: PgBoss | null = null;
 
@@ -31,6 +32,19 @@ export async function startJobs() {
     const escalated = await escalateSupport();
     const tidied = await tidySupport();
     if (escalated || tidied.resolved || tidied.closed) logger.info({ escalated, ...tidied }, 'Support sweep');
+  }));
+  // Follow-up care: medicine reminders (every 5 minutes) and doctors' check-ins (hourly).
+  await boss.createQueue('dose-reminders');
+  await boss.schedule('dose-reminders', '*/5 * * * *');
+  await boss.work('dose-reminders', reported('dose-reminders', async () => {
+    const sent = await careService.sendDueReminders();
+    if (sent) logger.info({ sent }, 'Medicine reminders sent');
+  }));
+  await boss.createQueue('follow-ups');
+  await boss.schedule('follow-ups', '0 * * * *');
+  await boss.work('follow-ups', reported('follow-ups', async () => {
+    const sent = await careService.sendDueFollowUps();
+    if (sent) logger.info({ sent }, 'Follow-up check-ins sent');
   }));
   logger.info('Background jobs started');
 }

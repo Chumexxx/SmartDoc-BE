@@ -19,7 +19,7 @@ export const auditFilters = z.object({
 });
 export type AuditFilters = z.output<typeof auditFilters>;
 
-const person = z.object({ id: z.string(), name: z.string(), email: z.string(), role: z.string() });
+const person = z.object({ id: z.string(), name: z.string(), email: z.string().nullable(), role: z.string() });
 export const auditRowDto = z.object({
   id: z.string(),
   at: z.string(),

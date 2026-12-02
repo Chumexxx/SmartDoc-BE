@@ -3,6 +3,12 @@ import { defineRoute } from './define-route.js';
 import { authLimiter, otpLimiter } from '../middleware/rate-limit.middleware.js';
 import { authController as c } from '../controllers/auth.controller.js';
 import {
+  linkSocial,
+  magicLink,
+  phoneStart,
+  phoneVerify,
+  signInOptions,
+  socialSignIn,
   acceptInvite,
   changePassword,
   forgotPassword,
@@ -96,6 +102,69 @@ defineRoute(authRouter, M, {
   middleware: [otpLimiter],
   summary: 'Complete sign-in with an authenticator code or a one-time recovery code',
   handler: c.loginMfa,
+});
+
+// Patients can also sign in without a password: phone + code, a one-time link from WhatsApp, Google or Apple.
+defineRoute(authRouter, M, {
+  ...signInOptions,
+  method: 'get',
+  path: '/options',
+  tags,
+  public: true,
+  summary: 'Which sign-in methods are switched on (for the sign-in screens), and the WhatsApp number to message',
+  handler: c.signInOptions,
+});
+
+defineRoute(authRouter, M, {
+  ...phoneStart,
+  method: 'post',
+  path: '/phone/start',
+  tags,
+  public: true,
+  middleware: [otpLimiter],
+  summary: 'Patients: send a sign-in code to your phone (on WhatsApp if you use SmartDoc there, otherwise SMS). Always answers the same way.',
+  handler: c.phoneStart,
+});
+
+defineRoute(authRouter, M, {
+  ...phoneVerify,
+  method: 'post',
+  path: '/phone/verify',
+  tags,
+  public: true,
+  middleware: [otpLimiter],
+  summary: 'Patients: sign in with the code sent to your phone',
+  handler: c.phoneVerify,
+});
+
+defineRoute(authRouter, M, {
+  ...magicLink,
+  method: 'post',
+  path: '/magic-link',
+  tags,
+  public: true,
+  middleware: [otpLimiter],
+  summary: 'Sign in with a one-time link sent on WhatsApp (15 minutes, single use)',
+  handler: c.magicLink,
+});
+
+defineRoute(authRouter, M, {
+  ...socialSignIn,
+  method: 'post',
+  path: '/oauth/:provider',
+  tags,
+  public: true,
+  summary: 'Patients: sign in or sign up with a Google or Apple ID token. New accounts need acceptTerms (400 TERMS_REQUIRED otherwise).',
+  handler: c.social,
+});
+
+defineRoute(authRouter, M, {
+  ...linkSocial,
+  method: 'post',
+  path: '/link/:provider',
+  tags,
+  summary: 'Connect Google or Apple to your account (and use its email if you have none yet)',
+  handler: c.linkSocial,
 });
 
 // Two-step verification settings.

@@ -6,6 +6,10 @@ import { sha256 } from '../security/crypto.js';
 export const authRepository = {
   byEmail: (email: string) => prisma.user.findUnique({ where: { email } }),
   byPhone: (phone: string) => prisma.user.findUnique({ where: { phone } }),
+  bySub: (field: 'googleSub' | 'appleSub', sub: string) => prisma.user.findFirst({ where: { [field]: sub } }),
+  /** A patient who signed up with Google or Apple: no password; the provider has verified the email. */
+  createSocialPatient: (data: { googleSub?: string; appleSub?: string; email: string | null; emailVerifiedAt: Date | null; firstName: string; lastName: string; preferredLanguage: 'en' | 'pcm' | 'yo' | 'ha' | 'ig' }) =>
+    prisma.user.create({ data: { ...data, role: 'PATIENT', status: 'ACTIVE', patientProfile: { create: { dataProcessingConsentAt: new Date() } } } }),
   byId: (id: string) => prisma.user.findUnique({ where: { id } }),
   byIdOrThrow: (id: string) => prisma.user.findUniqueOrThrow({ where: { id } }),
   update: (id: string, data: Prisma.UserUpdateInput) => prisma.user.update({ where: { id }, data }),

@@ -54,7 +54,7 @@ export const encountersService = {
     };
   },
 
-  async start(meta: RequestMeta, patientId: string, input: { channel: 'WEB' | 'MOBILE'; language?: Lang }) {
+  async start(meta: RequestMeta, patientId: string, input: { channel: 'WEB' | 'MOBILE' | 'WHATSAPP'; language?: Lang }) {
     const user = await repo.findUser(patientId);
     const language = input.language ?? user.preferredLanguage;
     if ((await repo.countOpenFor(patientId)) >= MAX_OPEN_CONSULTATIONS) throw badRequest('You have several open consultations. Close one before starting another.');

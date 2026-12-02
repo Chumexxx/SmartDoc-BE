@@ -14,7 +14,7 @@ export const membershipDto = z.object({
 
 export const meDto = z.object({
   id: z.string(),
-  email: z.string(),
+  email: z.string().nullable(),
   phone: z.string().nullable(),
   firstName: z.string(),
   lastName: z.string(),

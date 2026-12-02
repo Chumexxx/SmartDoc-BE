@@ -20,7 +20,7 @@ const step1 = async (email: string) => (await login(email)).mfaToken!;
 describe('two-step verification', () => {
   it('is optional by default, and recommended for staff and admins', async () => {
     const admin = await prisma.user.create({ data: { email: `opt.${Date.now()}@test.smartdoc.ng`, firstName: 'O', lastName: 'P', role: 'ADMIN', status: 'ACTIVE', emailVerifiedAt: new Date(), passwordHash: (await prisma.user.findFirstOrThrow({ where: { passwordHash: { not: null } } })).passwordHash } });
-    const s = await login(admin.email);
+    const s = await login(admin.email!);
     expect(s.mfaRequired).toBe(false);
     await api().get('/api/v1/admin/stats').set(bearer(s.accessToken!)).expect(200);
     const status = await api().get('/api/v1/auth/mfa').set(bearer(s.accessToken!)).expect(200);

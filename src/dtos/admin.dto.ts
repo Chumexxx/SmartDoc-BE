@@ -11,7 +11,7 @@ const page = { page: z.coerce.number().int().min(1).default(1), pageSize: z.coer
 
 export const adminUserDto = z.object({
   id: z.string(),
-  email: z.string(),
+  email: z.string().nullable(),
   firstName: z.string(),
   lastName: z.string(),
   role: roleEnum,
@@ -44,7 +44,7 @@ export const adminHospitalDto = z.object({
   id: z.string(),
   name: z.string(),
   registrationNumber: z.string(),
-  email: z.string(),
+  email: z.string().nullable(),
   state: z.string().nullable(),
   verificationStatus: z.enum(['PENDING', 'VERIFIED', 'REJECTED']),
   documentIds: z.array(z.string()),
@@ -77,7 +77,7 @@ export const demoteUser = { params: idParam, body: reasonBody, response: ok };
 export const listHospitals = { query: z.object({ ...page, status: z.enum(['PENDING', 'VERIFIED', 'REJECTED']).default('PENDING') }), response: z.array(adminHospitalDto) };
 export const verifyHospital = { params: idParam, body: z.object({ decision: z.enum(['VERIFIED', 'REJECTED']), note: z.string().trim().max(500).optional() }).strict(), response: ok };
 export const pendingDoctors = {
-  response: z.array(z.object({ userId: z.string(), firstName: z.string(), lastName: z.string(), email: z.string(), mdcnLicenseNumber: z.string(), specialty: z.string().nullable(), hospitals: z.array(z.string()) })),
+  response: z.array(z.object({ userId: z.string(), firstName: z.string(), lastName: z.string(), email: z.string().nullable(), mdcnLicenseNumber: z.string(), specialty: z.string().nullable(), hospitals: z.array(z.string()) })),
 };
 export const verifyDoctorLicence = { params: idParam, body: z.object({ decision: z.enum(['VERIFIED', 'REJECTED']), note: z.string().trim().max(500).optional() }).strict(), response: ok };
 export const userDetail = {
@@ -114,7 +114,7 @@ export const toAdminHospital = (h: { id: string; name: string; registrationNumbe
     : null,
 });
 
-export const toPendingDoctor = (d: { userId: string; mdcnLicenseNumber: string; specialty: string | null; user: { firstName: string; lastName: string; email: string; memberships: { hospital: { name: string } }[] } }) => ({
+export const toPendingDoctor = (d: { userId: string; mdcnLicenseNumber: string; specialty: string | null; user: { firstName: string; lastName: string; email: string | null; memberships: { hospital: { name: string } }[] } }) => ({
   userId: d.userId,
   firstName: d.user.firstName,
   lastName: d.user.lastName,
