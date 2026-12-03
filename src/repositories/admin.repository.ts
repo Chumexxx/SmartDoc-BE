@@ -48,6 +48,26 @@ export const adminRepository = {
       prisma.adminNote.findMany({ where: { targetUserId: id }, orderBy: { createdAt: 'desc' }, take: 100, include: { author: { select: { firstName: true, lastName: true } } } }),
     ]);
   },
+  /** User 360: each block is an independent query, so one slow or empty block never hides the rest. */
+  overview: (id: string) => {
+    const auditSelect = { id: true, action: true, resourceType: true, resourceId: true, ip: true, createdAt: true, actorId: true, actorRole: true } as const;
+    return Promise.all([
+      prisma.encounter.groupBy({ by: ['status'], where: { patientId: id }, _count: true }),
+      prisma.encounter.groupBy({ by: ['channel'], where: { patientId: id }, _count: true }),
+      prisma.encounter.groupBy({ by: ['status'], where: { doctorId: id }, _count: true }),
+      prisma.encounter.findFirst({ where: { OR: [{ patientId: id }, { doctorId: id }] }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } }),
+      prisma.payment.groupBy({ by: ['status'], where: { userId: id }, _count: true, _sum: { amountKobo: true } }),
+      prisma.consent.findMany({ where: { patientId: id }, orderBy: { grantedAt: 'desc' }, take: 20, include: { hospital: { select: { name: true } } } }),
+      prisma.supportTicket.findMany({ where: { userId: id }, orderBy: { createdAt: 'desc' }, take: 10, select: { id: true, reference: true, subject: true, status: true, priority: true, createdAt: true } }),
+      prisma.supportTicket.count({ where: { userId: id, status: { in: ['OPEN', 'IN_PROGRESS', 'WAITING_ON_USER'] } } }),
+      prisma.auditLog.findMany({ where: { actorId: id }, orderBy: { createdAt: 'desc' }, take: 30, select: auditSelect }),
+      prisma.auditLog.findMany({ where: { OR: [{ resourceType: 'user', resourceId: id }, { patientId: id }], NOT: { actorId: id } }, orderBy: { createdAt: 'desc' }, take: 30, select: auditSelect }),
+      prisma.followUp.groupBy({ by: ['status'], where: { OR: [{ patientId: id }, { doctorId: id }] }, _count: true }),
+      prisma.prescription.count({ where: { doctorId: id } }),
+      prisma.prescription.count({ where: { patientId: id } }),
+    ]);
+  },
+  namesFor: (ids: string[]) => prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, firstName: true, lastName: true } }),
   addNote: (targetUserId: string, authorId: string, body: string) => prisma.adminNote.create({ data: { targetUserId, authorId, body }, include: { author: { select: { firstName: true, lastName: true } } } }),
   liveSessions: (userId: string) => prisma.refreshToken.count({ where: { userId, revokedAt: null, expiresAt: { gt: new Date() } } }),
 

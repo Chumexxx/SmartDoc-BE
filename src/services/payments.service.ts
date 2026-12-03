@@ -9,6 +9,11 @@ import { notify } from './notifications.service.js';
 import { paymentsRepository as repo } from '../repositories/payments.repository.js';
 import type { RequestMeta } from '../models/request.model.js';
 import { audit } from './audit.service.js';
+/**
+ * Paystack requires an email on every payment. Patients who joined on WhatsApp may not have one: use an address on
+ * SmartDoc's own domain that identifies the account (receipts are also shown in the app and sent on WhatsApp).
+ */
+const paystackEmail = (p: { id: string; email: string | null }) => p.email ?? `patient-${p.id}@payments.smartdoc.ng`;
 
 /**
  * Consultation fees. A patient pays after a doctor accepts a non-emergency case; settling a payment (from the webhook,
@@ -32,7 +37,7 @@ export const paymentsService = {
       authorizationUrl = `${env.API_PUBLIC_URL}/api/v1/payments/dev/complete/${reference}`;
     } else {
       const callback = callbackUrl && env.CORS_ORIGINS.some((o) => callbackUrl.startsWith(o)) ? callbackUrl : `${env.WEB_APP_URL}/payments/return`;
-      authorizationUrl = (await paystack.initialize({ email: e.patient.email, amountKobo, reference, callbackUrl: callback, metadata: { encounterId: e.id } })).authorization_url;
+      authorizationUrl = (await paystack.initialize({ email: paystackEmail(e.patient), amountKobo, reference, callbackUrl: callback, metadata: { encounterId: e.id } })).authorization_url;
     }
     await audit(meta, { action: 'payment.initialize', resourceType: 'payment', resourceId: reference, patientId });
     return { reference, status: 'PENDING' as const, amountKobo, authorizationUrl };

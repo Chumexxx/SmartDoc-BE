@@ -4,7 +4,15 @@ import type { CtxOf, PublicCtxOf } from '../models/handler-context.model.js';
 import { REFRESH_TTL_DAYS } from '../services/token.service.js';
 import { authService as svc, type SessionView } from '../services/auth.service.js';
 import { mfaSettingsService as mfa } from '../services/mfa-settings.service.js';
+import { signInService } from '../services/sign-in.service.js';
+import { identityConfigured } from '../integrations/identity.js';
 import type {
+  linkSocial,
+  magicLink,
+  phoneStart,
+  phoneVerify,
+  signInOptions,
+  socialSignIn,
   acceptInvite,
   changePassword,
   forgotPassword,
@@ -53,6 +61,27 @@ export const authController = {
     const r = await svc.login(meta, body.email, body.password);
     return r.mfaRequired ? r : { mfaRequired: false as const, ...deliver(req, res, r.session) };
   },
+  // Patients: phone number + code, one-time links from WhatsApp, Google and Apple.
+  signInOptions: (_ctx: PublicCtxOf<typeof signInOptions>) => ({
+    google: identityConfigured('google'),
+    apple: identityConfigured('apple'),
+    phone: true,
+    whatsappNumber: env.WHATSAPP_DISPLAY_NUMBER || null,
+  }),
+  phoneStart: ({ body }: PublicCtxOf<typeof phoneStart>) => signInService.startPhone(body.phone),
+  async phoneVerify({ meta, body, req, res }: PublicCtxOf<typeof phoneVerify>) {
+    const r = await signInService.verifyPhone(meta, body.phone, body.code);
+    return r.mfaRequired ? r : { mfaRequired: false as const, ...deliver(req, res, r.session) };
+  },
+  async magicLink({ meta, body, req, res }: PublicCtxOf<typeof magicLink>) {
+    const r = await signInService.useMagicLink(meta, body.token);
+    return r.mfaRequired ? r : { mfaRequired: false as const, ...deliver(req, res, r.session) };
+  },
+  async social({ meta, params, body, req, res }: PublicCtxOf<typeof socialSignIn>) {
+    const r = await signInService.social(meta, params.provider, body);
+    return r.mfaRequired ? r : { mfaRequired: false as const, ...deliver(req, res, r.session) };
+  },
+  linkSocial: ({ auth, meta, params, body }: CtxOf<typeof linkSocial>) => signInService.linkSocial(auth, meta, params.provider, body.idToken),
   async loginMfa({ meta, body, req, res }: PublicCtxOf<typeof loginMfa>) {
     const r = await svc.loginMfa(meta, body.mfaToken, body);
     return { ...deliver(req, res, r.session), recoveryCodesLeft: r.recoveryCodesLeft };

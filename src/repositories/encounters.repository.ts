@@ -6,7 +6,7 @@ import { encounterPeopleInclude } from '../dtos/encounters.dto.js';
 export const encountersRepository = {
   findUser: (id: string) => prisma.user.findUniqueOrThrow({ where: { id } }),
   countOpenFor: (patientId: string) => prisma.encounter.count({ where: { patientId, status: { not: 'CLOSED' } } }),
-  create: (data: { patientId: string; channel: 'WEB' | 'MOBILE'; language: 'en' | 'pcm' | 'yo' | 'ha' | 'ig' }) => prisma.encounter.create({ data }),
+  create: (data: { patientId: string; channel: 'WEB' | 'MOBILE' | 'WHATSAPP'; language: 'en' | 'pcm' | 'yo' | 'ha' | 'ig' }) => prisma.encounter.create({ data }),
 
   findDetail: (id: string) =>
     prisma.encounter.findUniqueOrThrow({

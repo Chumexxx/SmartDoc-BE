@@ -10,6 +10,7 @@ import { renderPrescriptionPdf } from './prescription-pdf.service.js';
 import { toPrescriptionDto, type prescriptionItemInput } from '../dtos/clinical.dto.js';
 import type { RequestMeta } from '../models/request.model.js';
 import { audit } from './audit.service.js';
+import { careService } from './care.service.js';
 
 /** E-prescriptions: issued by the verified assigned doctor during an open consultation; revocable; PDF on demand. */
 export const prescriptionsService = {
@@ -18,7 +19,8 @@ export const prescriptionsService = {
     if (e.doctorId !== auth.userId || e.status !== 'WITH_DOCTOR') throw forbidden('You can prescribe only in your active consultation');
     if ((await repo.doctorProfile(auth.userId))?.verificationStatus !== 'VERIFIED') throw forbidden('Your licence has not been verified');
     const rx = await repo.createPrescription({ encounterId: e.id, doctorId: auth.userId, patientId: e.patientId, notes: input.notes, items: input.items });
-    await systemMessage(e.id, `A prescription with ${rx.items.length} item(s) has been issued. Find it under Prescriptions.`);
+    const reminders = await careService.scheduleReminders(rx);
+    await systemMessage(e.id, `A prescription with ${rx.items.length} item(s) has been issued. Find it under Prescriptions.${reminders ? " You'll get a reminder for each dose." : ''}`);
     await notify([e.patientId], { type: 'prescription.issued', title: 'New prescription', body: 'Your doctor issued a prescription.', data: { encounterId: e.id, prescriptionId: rx.id } });
     await audit(meta, { action: 'prescription.issue', resourceType: 'prescription', resourceId: rx.id, patientId: rx.patientId });
     return toPrescriptionDto(rx);
@@ -43,6 +45,7 @@ export const prescriptionsService = {
 
   async revoke(meta: RequestMeta, doctorId: string, id: string) {
     if (!(await repo.revokePrescription(id, doctorId)).count) throw notFound('Prescription');
+    await careService.cancelReminders(id);
     await audit(meta, { action: 'prescription.revoke', resourceType: 'prescription', resourceId: id });
     return { ok: true as const };
   },

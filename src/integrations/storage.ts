@@ -58,6 +58,9 @@ export async function sniffType(file: Express.Multer.File, allowed: string[]): P
   // Browsers record voice as WebM/MP4 containers that file-type labels as video/*; normalise.
   if (mime === 'video/webm' && file.mimetype.startsWith('audio/')) mime = 'audio/webm';
   if (mime === 'video/mp4' && file.mimetype.startsWith('audio/')) mime = 'audio/mp4';
+  // WhatsApp (and Android) voice notes are Opus in an Ogg container: "audio/ogg; codecs=opus". Keep the base type.
+  if (mime) mime = mime.split(';')[0]!.trim();
+  if (mime === 'audio/opus') mime = 'audio/ogg';
   if (!mime || !allowed.includes(mime)) throw badRequest('This file type is not allowed');
   return mime;
 }

@@ -265,13 +265,13 @@ function atHour(d: number, h: number, m = 0) {
 
 async function describeExisting(superAdmin: User | null) {
   const rows = await prisma.user.findMany({ where: { email: { endsWith: `@${DOMAIN}` }, status: 'ACTIVE', role: { not: 'SUPER_ADMIN' } }, orderBy: [{ role: 'asc' }, { email: 'asc' }] });
-  for (const u of rows) accounts.push({ who: `${u.role === 'DOCTOR' ? 'Dr ' : ''}${u.firstName} ${u.lastName}`, role: u.role.toLowerCase().replace('_', ' '), email: u.email, notes: '' });
+  for (const u of rows) accounts.push({ who: `${u.role === 'DOCTOR' ? 'Dr ' : ''}${u.firstName} ${u.lastName}`, role: u.role.toLowerCase().replace('_', ' '), email: u.email ?? '', notes: '' });
   void superAdmin;
 }
 
 function render(superAdmin: User | null) {
   const superRow = superAdmin
-    ? superAdmin.email.endsWith(`@${DOMAIN}`)
+    ? superAdmin.email?.endsWith(`@${DOMAIN}`)
       ? `| ${superAdmin.firstName} ${superAdmin.lastName} | Super admin | ${superAdmin.email} | The one super admin: promotes admins; can't be deleted from the app. |`
       : `| ${superAdmin.firstName} ${superAdmin.lastName} | Super admin | ${superAdmin.email} | Not a demo account — sign in with its own password. |`
     : '';

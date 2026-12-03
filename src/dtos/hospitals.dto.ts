@@ -58,7 +58,7 @@ export const memberDto = z.object({
   userId: z.string(),
   firstName: z.string(),
   lastName: z.string(),
-  email: z.string(),
+  email: z.string().nullable(),
   role: z.enum(['ADMIN', 'DOCTOR']),
   /** Currently has access through this hospital */
   active: z.boolean(),

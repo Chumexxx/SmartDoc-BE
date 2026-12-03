@@ -3,7 +3,7 @@ import { credentialsRepository as repo } from '../repositories/credentials.repos
 import { numericCode, safeEqual, sha256 } from '../security/crypto.js';
 import { badRequest, tooMany } from '../errors/app-error.js';
 
-const TTL_MINUTES: Record<OtpPurpose, number> = { EMAIL_VERIFY: 30, PASSWORD_RESET: 15, PHONE_VERIFY: 10 };
+const TTL_MINUTES: Record<OtpPurpose, number> = { EMAIL_VERIFY: 30, PASSWORD_RESET: 15, PHONE_LOGIN: 10, MAGIC_LINK: 15, PHONE_VERIFY: 10 };
 const MAX_ATTEMPTS = 5;
 const RESEND_COOLDOWN_MS = 60_000;
 

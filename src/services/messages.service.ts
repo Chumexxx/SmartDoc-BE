@@ -3,6 +3,8 @@ import { encountersRepository as repo } from '../repositories/encounters.reposit
 import { encryptNullable } from '../security/crypto.js';
 import { emitToEncounter } from '../realtime/socket.js';
 import { toMessageDto, type MessageDto } from '../dtos/encounters.dto.js';
+import { relayToWhatsApp } from './whatsapp-outbound.service.js';
+import { logger } from '../utils/logger.js';
 
 interface NewMessage {
   encounterId: string;
@@ -33,6 +35,8 @@ export async function postMessage(m: NewMessage): Promise<MessageDto> {
   });
   const dto = toMessageDto(msg);
   emitToEncounter(m.encounterId, 'message:new', dto);
+  // WhatsApp consultations: the patient gets replies there too. Never blocks or breaks the in-app message.
+  await relayToWhatsApp(dto).catch((err: unknown) => logger.error({ err, messageId: dto.id }, 'WhatsApp relay failed'));
   return dto;
 }
 

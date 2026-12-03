@@ -445,7 +445,10 @@
                               "type": "string"
                             },
                             "email": {
-                              "type": "string"
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             },
                             "phone": {
                               "type": [
@@ -691,7 +694,10 @@
                           "type": "string"
                         },
                         "email": {
-                          "type": "string"
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "phone": {
                           "type": [
@@ -844,6 +850,1061 @@
           },
           "400": {
             "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/options": {
+      "get": {
+        "summary": "Which sign-in methods are switched on (for the sign-in screens), and the WhatsApp number to message",
+        "tags": [
+          "Auth"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "google": {
+                      "type": "boolean"
+                    },
+                    "apple": {
+                      "type": "boolean"
+                    },
+                    "phone": {
+                      "type": "boolean"
+                    },
+                    "whatsappNumber": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "google",
+                    "apple",
+                    "phone",
+                    "whatsappNumber"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/phone/start": {
+      "post": {
+        "summary": "Patients: send a sign-in code to your phone (on WhatsApp if you use SmartDoc there, otherwise SMS). Always answers the same way.",
+        "tags": [
+          "Auth"
+        ],
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "pattern": "^\\+?[0-9]{10,15}$"
+                  }
+                },
+                "required": [
+                  "phone"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/phone/verify": {
+      "post": {
+        "summary": "Patients: sign in with the code sent to your phone",
+        "tags": [
+          "Auth"
+        ],
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "pattern": "^\\+?[0-9]{10,15}$"
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  }
+                },
+                "required": [
+                  "phone",
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "accessToken": {
+                          "type": "string"
+                        },
+                        "expiresIn": {
+                          "type": "number"
+                        },
+                        "refreshToken": {
+                          "type": "string"
+                        },
+                        "mfaSetupRequired": {
+                          "type": "boolean"
+                        },
+                        "user": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "phone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "firstName": {
+                              "type": "string"
+                            },
+                            "lastName": {
+                              "type": "string"
+                            },
+                            "role": {
+                              "type": "string",
+                              "enum": [
+                                "PATIENT",
+                                "DOCTOR",
+                                "HOSPITAL",
+                                "ADMIN",
+                                "SUPER_ADMIN"
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "PENDING",
+                                "ACTIVE",
+                                "SUSPENDED",
+                                "DEACTIVATED"
+                              ]
+                            },
+                            "preferredLanguage": {
+                              "type": "string",
+                              "enum": [
+                                "en",
+                                "pcm",
+                                "yo",
+                                "ha",
+                                "ig"
+                              ]
+                            },
+                            "emailVerified": {
+                              "type": "boolean"
+                            },
+                            "mfaEnabled": {
+                              "type": "boolean"
+                            },
+                            "mfaRecommended": {
+                              "type": "boolean"
+                            },
+                            "memberships": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "hospitalId": {
+                                    "type": "string"
+                                  },
+                                  "hospitalName": {
+                                    "type": "string"
+                                  },
+                                  "role": {
+                                    "type": "string",
+                                    "enum": [
+                                      "ADMIN",
+                                      "DOCTOR"
+                                    ]
+                                  },
+                                  "hospitalVerified": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "hospitalId",
+                                  "hospitalName",
+                                  "role",
+                                  "hospitalVerified"
+                                ]
+                              }
+                            },
+                            "doctor": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "mdcnLicenseNumber": {
+                                  "type": "string"
+                                },
+                                "specialty": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "verificationStatus": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PENDING",
+                                    "VERIFIED",
+                                    "REJECTED"
+                                  ]
+                                },
+                                "onDuty": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "mdcnLicenseNumber",
+                                "specialty",
+                                "verificationStatus",
+                                "onDuty"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "email",
+                            "phone",
+                            "firstName",
+                            "lastName",
+                            "role",
+                            "status",
+                            "preferredLanguage",
+                            "emailVerified",
+                            "mfaEnabled",
+                            "mfaRecommended",
+                            "memberships",
+                            "doctor"
+                          ]
+                        },
+                        "mfaRequired": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        }
+                      },
+                      "required": [
+                        "accessToken",
+                        "expiresIn",
+                        "mfaSetupRequired",
+                        "user",
+                        "mfaRequired"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "mfaRequired": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "mfaToken": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "mfaRequired",
+                        "mfaToken"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/magic-link": {
+      "post": {
+        "summary": "Sign in with a one-time link sent on WhatsApp (15 minutes, single use)",
+        "tags": [
+          "Auth"
+        ],
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "token"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "accessToken": {
+                          "type": "string"
+                        },
+                        "expiresIn": {
+                          "type": "number"
+                        },
+                        "refreshToken": {
+                          "type": "string"
+                        },
+                        "mfaSetupRequired": {
+                          "type": "boolean"
+                        },
+                        "user": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "phone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "firstName": {
+                              "type": "string"
+                            },
+                            "lastName": {
+                              "type": "string"
+                            },
+                            "role": {
+                              "type": "string",
+                              "enum": [
+                                "PATIENT",
+                                "DOCTOR",
+                                "HOSPITAL",
+                                "ADMIN",
+                                "SUPER_ADMIN"
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "PENDING",
+                                "ACTIVE",
+                                "SUSPENDED",
+                                "DEACTIVATED"
+                              ]
+                            },
+                            "preferredLanguage": {
+                              "type": "string",
+                              "enum": [
+                                "en",
+                                "pcm",
+                                "yo",
+                                "ha",
+                                "ig"
+                              ]
+                            },
+                            "emailVerified": {
+                              "type": "boolean"
+                            },
+                            "mfaEnabled": {
+                              "type": "boolean"
+                            },
+                            "mfaRecommended": {
+                              "type": "boolean"
+                            },
+                            "memberships": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "hospitalId": {
+                                    "type": "string"
+                                  },
+                                  "hospitalName": {
+                                    "type": "string"
+                                  },
+                                  "role": {
+                                    "type": "string",
+                                    "enum": [
+                                      "ADMIN",
+                                      "DOCTOR"
+                                    ]
+                                  },
+                                  "hospitalVerified": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "hospitalId",
+                                  "hospitalName",
+                                  "role",
+                                  "hospitalVerified"
+                                ]
+                              }
+                            },
+                            "doctor": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "mdcnLicenseNumber": {
+                                  "type": "string"
+                                },
+                                "specialty": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "verificationStatus": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PENDING",
+                                    "VERIFIED",
+                                    "REJECTED"
+                                  ]
+                                },
+                                "onDuty": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "mdcnLicenseNumber",
+                                "specialty",
+                                "verificationStatus",
+                                "onDuty"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "email",
+                            "phone",
+                            "firstName",
+                            "lastName",
+                            "role",
+                            "status",
+                            "preferredLanguage",
+                            "emailVerified",
+                            "mfaEnabled",
+                            "mfaRecommended",
+                            "memberships",
+                            "doctor"
+                          ]
+                        },
+                        "mfaRequired": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        }
+                      },
+                      "required": [
+                        "accessToken",
+                        "expiresIn",
+                        "mfaSetupRequired",
+                        "user",
+                        "mfaRequired"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "mfaRequired": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "mfaToken": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "mfaRequired",
+                        "mfaToken"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/oauth/{provider}": {
+      "post": {
+        "summary": "Patients: sign in or sign up with a Google or Apple ID token. New accounts need acceptTerms (400 TERMS_REQUIRED otherwise).",
+        "tags": [
+          "Auth"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "google",
+                "apple"
+              ]
+            },
+            "required": true,
+            "name": "provider",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "idToken": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 5000
+                  },
+                  "acceptTerms": {
+                    "type": "boolean"
+                  },
+                  "firstName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "lastName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "preferredLanguage": {
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "pcm",
+                      "yo",
+                      "ha",
+                      "ig"
+                    ]
+                  }
+                },
+                "required": [
+                  "idToken"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "accessToken": {
+                          "type": "string"
+                        },
+                        "expiresIn": {
+                          "type": "number"
+                        },
+                        "refreshToken": {
+                          "type": "string"
+                        },
+                        "mfaSetupRequired": {
+                          "type": "boolean"
+                        },
+                        "user": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "phone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "firstName": {
+                              "type": "string"
+                            },
+                            "lastName": {
+                              "type": "string"
+                            },
+                            "role": {
+                              "type": "string",
+                              "enum": [
+                                "PATIENT",
+                                "DOCTOR",
+                                "HOSPITAL",
+                                "ADMIN",
+                                "SUPER_ADMIN"
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "PENDING",
+                                "ACTIVE",
+                                "SUSPENDED",
+                                "DEACTIVATED"
+                              ]
+                            },
+                            "preferredLanguage": {
+                              "type": "string",
+                              "enum": [
+                                "en",
+                                "pcm",
+                                "yo",
+                                "ha",
+                                "ig"
+                              ]
+                            },
+                            "emailVerified": {
+                              "type": "boolean"
+                            },
+                            "mfaEnabled": {
+                              "type": "boolean"
+                            },
+                            "mfaRecommended": {
+                              "type": "boolean"
+                            },
+                            "memberships": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "hospitalId": {
+                                    "type": "string"
+                                  },
+                                  "hospitalName": {
+                                    "type": "string"
+                                  },
+                                  "role": {
+                                    "type": "string",
+                                    "enum": [
+                                      "ADMIN",
+                                      "DOCTOR"
+                                    ]
+                                  },
+                                  "hospitalVerified": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "hospitalId",
+                                  "hospitalName",
+                                  "role",
+                                  "hospitalVerified"
+                                ]
+                              }
+                            },
+                            "doctor": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "mdcnLicenseNumber": {
+                                  "type": "string"
+                                },
+                                "specialty": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "verificationStatus": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PENDING",
+                                    "VERIFIED",
+                                    "REJECTED"
+                                  ]
+                                },
+                                "onDuty": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "mdcnLicenseNumber",
+                                "specialty",
+                                "verificationStatus",
+                                "onDuty"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "email",
+                            "phone",
+                            "firstName",
+                            "lastName",
+                            "role",
+                            "status",
+                            "preferredLanguage",
+                            "emailVerified",
+                            "mfaEnabled",
+                            "mfaRecommended",
+                            "memberships",
+                            "doctor"
+                          ]
+                        },
+                        "mfaRequired": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        }
+                      },
+                      "required": [
+                        "accessToken",
+                        "expiresIn",
+                        "mfaSetupRequired",
+                        "user",
+                        "mfaRequired"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "mfaRequired": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "mfaToken": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "mfaRequired",
+                        "mfaToken"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/link/{provider}": {
+      "post": {
+        "summary": "Connect Google or Apple to your account (and use its email if you have none yet)",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "google",
+                "apple"
+              ]
+            },
+            "required": true,
+            "name": "provider",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "idToken": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 5000
+                  }
+                },
+                "required": [
+                  "idToken"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "phone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "firstName": {
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "PATIENT",
+                        "DOCTOR",
+                        "HOSPITAL",
+                        "ADMIN",
+                        "SUPER_ADMIN"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PENDING",
+                        "ACTIVE",
+                        "SUSPENDED",
+                        "DEACTIVATED"
+                      ]
+                    },
+                    "preferredLanguage": {
+                      "type": "string",
+                      "enum": [
+                        "en",
+                        "pcm",
+                        "yo",
+                        "ha",
+                        "ig"
+                      ]
+                    },
+                    "emailVerified": {
+                      "type": "boolean"
+                    },
+                    "mfaEnabled": {
+                      "type": "boolean"
+                    },
+                    "mfaRecommended": {
+                      "type": "boolean"
+                    },
+                    "memberships": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "hospitalId": {
+                            "type": "string"
+                          },
+                          "hospitalName": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "ADMIN",
+                              "DOCTOR"
+                            ]
+                          },
+                          "hospitalVerified": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "hospitalId",
+                          "hospitalName",
+                          "role",
+                          "hospitalVerified"
+                        ]
+                      }
+                    },
+                    "doctor": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "mdcnLicenseNumber": {
+                          "type": "string"
+                        },
+                        "specialty": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "verificationStatus": {
+                          "type": "string",
+                          "enum": [
+                            "PENDING",
+                            "VERIFIED",
+                            "REJECTED"
+                          ]
+                        },
+                        "onDuty": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "mdcnLicenseNumber",
+                        "specialty",
+                        "verificationStatus",
+                        "onDuty"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "email",
+                    "phone",
+                    "firstName",
+                    "lastName",
+                    "role",
+                    "status",
+                    "preferredLanguage",
+                    "emailVerified",
+                    "mfaEnabled",
+                    "mfaRecommended",
+                    "memberships",
+                    "doctor"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
           }
         }
       }
@@ -1011,7 +2072,10 @@
                           "type": "string"
                         },
                         "email": {
-                          "type": "string"
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "phone": {
                           "type": [
@@ -1496,7 +2560,10 @@
                           "type": "string"
                         },
                         "email": {
-                          "type": "string"
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "phone": {
                           "type": [
@@ -2169,7 +3236,10 @@
                       "type": "string"
                     },
                     "email": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "phone": {
                       "type": [
@@ -2377,7 +3447,10 @@
                       "type": "string"
                     },
                     "email": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "phone": {
                       "type": [
@@ -4889,7 +5962,10 @@
                         "type": "string"
                       },
                       "email": {
-                        "type": "string"
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "role": {
                         "type": "string",
@@ -6140,7 +7216,10 @@
                                 "type": "string"
                               },
                               "email": {
-                                "type": "string"
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "role": {
                                 "type": "string"
@@ -6166,7 +7245,10 @@
                                 "type": "string"
                               },
                               "email": {
-                                "type": "string"
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
@@ -9717,6 +10799,11 @@
                           "minimum": 1,
                           "maximum": 365
                         },
+                        "timesPerDay": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 4
+                        },
                         "instructions": {
                           "type": "string",
                           "maxLength": 500
@@ -9841,6 +10928,12 @@
                               "null"
                             ]
                           },
+                          "timesPerDay": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
                           "instructions": {
                             "type": [
                               "string",
@@ -9858,10 +10951,14 @@
                           "route",
                           "frequency",
                           "durationDays",
+                          "timesPerDay",
                           "instructions",
                           "id"
                         ]
                       }
+                    },
+                    "remindersEnabled": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -9871,7 +10968,8 @@
                     "issuedAt",
                     "revokedAt",
                     "notes",
-                    "items"
+                    "items",
+                    "remindersEnabled"
                   ]
                 }
               }
@@ -10008,6 +11106,12 @@
                                 "null"
                               ]
                             },
+                            "timesPerDay": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
                             "instructions": {
                               "type": [
                                 "string",
@@ -10025,10 +11129,14 @@
                             "route",
                             "frequency",
                             "durationDays",
+                            "timesPerDay",
                             "instructions",
                             "id"
                           ]
                         }
+                      },
+                      "remindersEnabled": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -10038,7 +11146,8 @@
                       "issuedAt",
                       "revokedAt",
                       "notes",
-                      "items"
+                      "items",
+                      "remindersEnabled"
                     ]
                   }
                 }
@@ -10167,6 +11276,12 @@
                                 "null"
                               ]
                             },
+                            "timesPerDay": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
                             "instructions": {
                               "type": [
                                 "string",
@@ -10184,10 +11299,14 @@
                             "route",
                             "frequency",
                             "durationDays",
+                            "timesPerDay",
                             "instructions",
                             "id"
                           ]
                         }
+                      },
+                      "remindersEnabled": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -10197,7 +11316,8 @@
                       "issuedAt",
                       "revokedAt",
                       "notes",
-                      "items"
+                      "items",
+                      "remindersEnabled"
                     ]
                   }
                 }
@@ -11639,6 +12759,12 @@
                                     "null"
                                   ]
                                 },
+                                "timesPerDay": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
                                 "instructions": {
                                   "type": [
                                     "string",
@@ -11656,10 +12782,14 @@
                                 "route",
                                 "frequency",
                                 "durationDays",
+                                "timesPerDay",
                                 "instructions",
                                 "id"
                               ]
                             }
+                          },
+                          "remindersEnabled": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -11669,7 +12799,8 @@
                           "issuedAt",
                           "revokedAt",
                           "notes",
-                          "items"
+                          "items",
+                          "remindersEnabled"
                         ]
                       }
                     },
@@ -12569,7 +13700,10 @@
                             "type": "string"
                           },
                           "email": {
-                            "type": "string"
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "firstName": {
                             "type": "string"
@@ -12680,7 +13814,10 @@
                       "type": "string"
                     },
                     "email": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "firstName": {
                       "type": "string"
@@ -12932,6 +14069,418 @@
                     "sessions",
                     "recentActivity",
                     "notes"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/overview": {
+      "get": {
+        "summary": "User 360: sign-in methods, consultations and payments (counts), consents, check-ins, support, and the audit trail by and about the person. No clinical content.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "signIn": {
+                      "type": "object",
+                      "properties": {
+                        "password": {
+                          "type": "boolean"
+                        },
+                        "google": {
+                          "type": "boolean"
+                        },
+                        "apple": {
+                          "type": "boolean"
+                        },
+                        "phoneVerified": {
+                          "type": "boolean"
+                        },
+                        "emailVerified": {
+                          "type": "boolean"
+                        },
+                        "twoStep": {
+                          "type": "boolean"
+                        },
+                        "failedAttempts": {
+                          "type": "number"
+                        },
+                        "lockedUntil": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "whatsapp": {
+                          "type": "object",
+                          "properties": {
+                            "optedInAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "optedOutAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "lastMessageAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "optedInAt",
+                            "optedOutAt",
+                            "lastMessageAt"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "password",
+                        "google",
+                        "apple",
+                        "phoneVerified",
+                        "emailVerified",
+                        "twoStep",
+                        "failedAttempts",
+                        "lockedUntil",
+                        "whatsapp"
+                      ]
+                    },
+                    "patient": {
+                      "type": "object",
+                      "properties": {
+                        "consultationsByStatus": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "consultationsByChannel": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "prescriptions": {
+                          "type": "number"
+                        },
+                        "consents": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "hospital": {
+                                "type": "string"
+                              },
+                              "scope": {
+                                "type": "string"
+                              },
+                              "grantedAt": {
+                                "type": "string"
+                              },
+                              "revokedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "hospital",
+                              "scope",
+                              "grantedAt",
+                              "revokedAt"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "consultationsByStatus",
+                        "consultationsByChannel",
+                        "prescriptions",
+                        "consents"
+                      ]
+                    },
+                    "doctor": {
+                      "type": "object",
+                      "properties": {
+                        "casesByStatus": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "prescriptionsIssued": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "casesByStatus",
+                        "prescriptionsIssued"
+                      ]
+                    },
+                    "followUps": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "number"
+                      }
+                    },
+                    "payments": {
+                      "type": "object",
+                      "properties": {
+                        "byStatus": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "paidKobo": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "byStatus",
+                        "paidKobo"
+                      ]
+                    },
+                    "lastConsultationAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "support": {
+                      "type": "object",
+                      "properties": {
+                        "open": {
+                          "type": "number"
+                        },
+                        "recent": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "reference": {
+                                "type": "string"
+                              },
+                              "subject": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "priority": {
+                                "type": "string"
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "reference",
+                              "subject",
+                              "status",
+                              "priority",
+                              "createdAt"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "open",
+                        "recent"
+                      ]
+                    },
+                    "audit": {
+                      "type": "object",
+                      "properties": {
+                        "by": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "action": {
+                                "type": "string"
+                              },
+                              "resourceType": {
+                                "type": "string"
+                              },
+                              "resourceId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "ip": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "at": {
+                                "type": "string"
+                              },
+                              "actor": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "role": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "role"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "action",
+                              "resourceType",
+                              "resourceId",
+                              "ip",
+                              "at",
+                              "actor"
+                            ]
+                          }
+                        },
+                        "about": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "action": {
+                                "type": "string"
+                              },
+                              "resourceType": {
+                                "type": "string"
+                              },
+                              "resourceId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "ip": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "at": {
+                                "type": "string"
+                              },
+                              "actor": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "role": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "role"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "action",
+                              "resourceType",
+                              "resourceId",
+                              "ip",
+                              "at",
+                              "actor"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "by",
+                        "about"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "signIn",
+                    "patient",
+                    "doctor",
+                    "followUps",
+                    "payments",
+                    "lastConsultationAt",
+                    "support",
+                    "audit"
                   ]
                 }
               }
@@ -13574,7 +15123,10 @@
                         "type": "string"
                       },
                       "email": {
-                        "type": "string"
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "state": {
                         "type": [
@@ -13904,7 +15456,10 @@
                         "type": "string"
                       },
                       "email": {
-                        "type": "string"
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "mdcnLicenseNumber": {
                         "type": "string"
@@ -14189,7 +15744,10 @@
                                 "type": "string"
                               },
                               "email": {
-                                "type": "string"
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "role": {
                                 "type": "string"
@@ -14215,7 +15773,10 @@
                                 "type": "string"
                               },
                               "email": {
-                                "type": "string"
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
@@ -26536,6 +28097,752 @@
                     "updated",
                     "skippedCount",
                     "skipped"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/me/medicines": {
+      "get": {
+        "summary": "Your medicines with reminders: doses due today, the next dose, and how many you have taken",
+        "tags": [
+          "Follow-up care"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "prescriptionId": {
+                        "type": "string"
+                      },
+                      "doctor": {
+                        "type": "string"
+                      },
+                      "issuedAt": {
+                        "type": "string"
+                      },
+                      "remindersEnabled": {
+                        "type": "boolean"
+                      },
+                      "adherence": {
+                        "type": "object",
+                        "properties": {
+                          "due": {
+                            "type": "number"
+                          },
+                          "taken": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "due",
+                          "taken"
+                        ]
+                      },
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "instructions": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "timesPerDay": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "doses": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "dueAt": {
+                                    "type": "string"
+                                  },
+                                  "takenAt": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "dueAt",
+                                  "takenAt"
+                                ]
+                              }
+                            },
+                            "remaining": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "instructions",
+                            "timesPerDay",
+                            "doses",
+                            "remaining"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "prescriptionId",
+                      "doctor",
+                      "issuedAt",
+                      "remindersEnabled",
+                      "adherence",
+                      "items"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/me/medicines/reminders/{id}/taken": {
+      "post": {
+        "summary": "Mark a dose as taken",
+        "tags": [
+          "Follow-up care"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/me/prescriptions/{id}/reminders": {
+      "post": {
+        "summary": "Turn reminders for a prescription on or off",
+        "tags": [
+          "Follow-up care"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "enabled"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/me/follow-ups": {
+      "get": {
+        "summary": "Check-ins from your doctors waiting for your answer",
+        "tags": [
+          "Follow-up care"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "encounterId": {
+                        "type": "string"
+                      },
+                      "dueAt": {
+                        "type": "string"
+                      },
+                      "note": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "SCHEDULED",
+                          "SENT",
+                          "BETTER",
+                          "SAME",
+                          "WORSE",
+                          "CANCELLED"
+                        ]
+                      },
+                      "sentAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "respondedAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "followUpEncounterId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "encounterId",
+                      "dueAt",
+                      "note",
+                      "status",
+                      "sentAt",
+                      "respondedAt",
+                      "followUpEncounterId"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/me/follow-ups/{id}/respond": {
+      "post": {
+        "summary": "Answer a check-in. \"Worse\" opens a new consultation with the assistant (triaged as usual) and tells your doctor.",
+        "tags": [
+          "Follow-up care"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "feeling": {
+                    "type": "string",
+                    "enum": [
+                      "BETTER",
+                      "SAME",
+                      "WORSE"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "channel": {
+                    "type": "string",
+                    "enum": [
+                      "WEB",
+                      "MOBILE"
+                    ],
+                    "default": "WEB"
+                  }
+                },
+                "required": [
+                  "feeling"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "BETTER",
+                        "SAME",
+                        "WORSE"
+                      ]
+                    },
+                    "encounterId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "encounterId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/encounters/{id}/follow-ups": {
+      "post": {
+        "summary": "Schedule a check-in: the patient is asked how they feel after the given number of days",
+        "tags": [
+          "Follow-up care"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "afterDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 90
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "afterDays"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "encounterId": {
+                      "type": "string"
+                    },
+                    "dueAt": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "SCHEDULED",
+                        "SENT",
+                        "BETTER",
+                        "SAME",
+                        "WORSE",
+                        "CANCELLED"
+                      ]
+                    },
+                    "sentAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "respondedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "followUpEncounterId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "encounterId",
+                    "dueAt",
+                    "note",
+                    "status",
+                    "sentAt",
+                    "respondedAt",
+                    "followUpEncounterId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      },
+      "get": {
+        "summary": "Check-ins scheduled for a consultation",
+        "tags": [
+          "Follow-up care"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "encounterId": {
+                        "type": "string"
+                      },
+                      "dueAt": {
+                        "type": "string"
+                      },
+                      "note": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "SCHEDULED",
+                          "SENT",
+                          "BETTER",
+                          "SAME",
+                          "WORSE",
+                          "CANCELLED"
+                        ]
+                      },
+                      "sentAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "respondedAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "followUpEncounterId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "encounterId",
+                      "dueAt",
+                      "note",
+                      "status",
+                      "sentAt",
+                      "respondedAt",
+                      "followUpEncounterId"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/clinical/follow-ups/{id}/cancel": {
+      "post": {
+        "summary": "Cancel a check-in that has not been sent yet",
+        "tags": [
+          "Follow-up care"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
                   ]
                 }
               }

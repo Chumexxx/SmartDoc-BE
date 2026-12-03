@@ -117,7 +117,8 @@ describe('AI intake → triage → doctor handoff', () => {
     expect(after.status).toBe('ESCALATED');
     expect(after.targetHospitalId).toBeNull();
     expect(await prisma.notification.count({ where: { userId: hospital.adminId, type: 'queue.sla_breach' } })).toBe(1);
-  });
+    // The sweep handles every overdue case; a reused local test database can hold hundreds, so allow time.
+  }, 180_000);
 
   it('a patient cannot open another patient’s consultation', async () => {
     const a = await createPatient();

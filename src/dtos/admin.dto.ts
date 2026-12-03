@@ -11,7 +11,7 @@ const page = { page: z.coerce.number().int().min(1).default(1), pageSize: z.coer
 
 export const adminUserDto = z.object({
   id: z.string(),
-  email: z.string(),
+  email: z.string().nullable(),
   firstName: z.string(),
   lastName: z.string(),
   role: roleEnum,
@@ -44,7 +44,7 @@ export const adminHospitalDto = z.object({
   id: z.string(),
   name: z.string(),
   registrationNumber: z.string(),
-  email: z.string(),
+  email: z.string().nullable(),
   state: z.string().nullable(),
   verificationStatus: z.enum(['PENDING', 'VERIFIED', 'REJECTED']),
   documentIds: z.array(z.string()),
@@ -77,7 +77,7 @@ export const demoteUser = { params: idParam, body: reasonBody, response: ok };
 export const listHospitals = { query: z.object({ ...page, status: z.enum(['PENDING', 'VERIFIED', 'REJECTED']).default('PENDING') }), response: z.array(adminHospitalDto) };
 export const verifyHospital = { params: idParam, body: z.object({ decision: z.enum(['VERIFIED', 'REJECTED']), note: z.string().trim().max(500).optional() }).strict(), response: ok };
 export const pendingDoctors = {
-  response: z.array(z.object({ userId: z.string(), firstName: z.string(), lastName: z.string(), email: z.string(), mdcnLicenseNumber: z.string(), specialty: z.string().nullable(), hospitals: z.array(z.string()) })),
+  response: z.array(z.object({ userId: z.string(), firstName: z.string(), lastName: z.string(), email: z.string().nullable(), mdcnLicenseNumber: z.string(), specialty: z.string().nullable(), hospitals: z.array(z.string()) })),
 };
 export const verifyDoctorLicence = { params: idParam, body: z.object({ decision: z.enum(['VERIFIED', 'REJECTED']), note: z.string().trim().max(500).optional() }).strict(), response: ok };
 export const userDetail = {
@@ -114,7 +114,7 @@ export const toAdminHospital = (h: { id: string; name: string; registrationNumbe
     : null,
 });
 
-export const toPendingDoctor = (d: { userId: string; mdcnLicenseNumber: string; specialty: string | null; user: { firstName: string; lastName: string; email: string; memberships: { hospital: { name: string } }[] } }) => ({
+export const toPendingDoctor = (d: { userId: string; mdcnLicenseNumber: string; specialty: string | null; user: { firstName: string; lastName: string; email: string | null; memberships: { hospital: { name: string } }[] } }) => ({
   userId: d.userId,
   firstName: d.user.firstName,
   lastName: d.user.lastName,
@@ -123,3 +123,35 @@ export const toPendingDoctor = (d: { userId: string; mdcnLicenseNumber: string; 
   specialty: d.specialty,
   hospitals: d.user.memberships.map((m) => m.hospital.name),
 });
+
+// ─── User 360 ────────────────────────────────────────────────────────────
+const countBy = z.record(z.string(), z.number());
+const auditRow = z.object({ id: z.string(), action: z.string(), resourceType: z.string(), resourceId: z.string().nullable(), ip: z.string().nullable(), at: z.string(), actor: z.object({ id: z.string(), name: z.string(), role: z.string() }).nullable() });
+export const userOverview = {
+  params: idParam,
+  response: z.object({
+    signIn: z.object({
+      password: z.boolean(),
+      google: z.boolean(),
+      apple: z.boolean(),
+      phoneVerified: z.boolean(),
+      emailVerified: z.boolean(),
+      twoStep: z.boolean(),
+      failedAttempts: z.number(),
+      lockedUntil: z.string().nullable(),
+      whatsapp: z.object({ optedInAt: z.string().nullable(), optedOutAt: z.string().nullable(), lastMessageAt: z.string().nullable() }),
+    }),
+    patient: z.object({
+      consultationsByStatus: countBy,
+      consultationsByChannel: countBy,
+      prescriptions: z.number(),
+      consents: z.array(z.object({ hospital: z.string(), scope: z.string(), grantedAt: z.string(), revokedAt: z.string().nullable() })),
+    }),
+    doctor: z.object({ casesByStatus: countBy, prescriptionsIssued: z.number() }),
+    followUps: countBy,
+    payments: z.object({ byStatus: countBy, paidKobo: z.number() }),
+    lastConsultationAt: z.string().nullable(),
+    support: z.object({ open: z.number(), recent: z.array(z.object({ id: z.string(), reference: z.string(), subject: z.string(), status: z.string(), priority: z.string(), createdAt: z.string() })) }),
+    audit: z.object({ by: z.array(auditRow), about: z.array(auditRow) }),
+  }),
+};

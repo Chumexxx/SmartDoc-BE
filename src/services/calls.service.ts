@@ -15,6 +15,8 @@ import { clinicalRepository as repo } from '../repositories/clinical.repository.
 import { encountersRepository } from '../repositories/encounters.repository.js';
 import { SYSTEM, type RequestMeta } from '../models/request.model.js';
 import { audit } from './audit.service.js';
+import { createMagicLink, reachable, sendToPatient } from './whatsapp-outbound.service.js';
+import { whatsappRepository } from '../repositories/whatsapp.repository.js';
 
 const displayName = (u: Pick<User, 'role' | 'firstName' | 'lastName'>) => (u.role === 'DOCTOR' ? `Dr ${u.firstName} ${u.lastName}` : u.firstName);
 
@@ -60,6 +62,14 @@ export const callsService = {
     const otherId = e.patientId === auth.userId ? e.doctorId : e.patientId;
     emitToUser(otherId, 'call:incoming', { callId: call.id, encounterId: e.id, type, from: { id: me.id, name: me.role === 'DOCTOR' ? `Dr ${me.lastName}` : me.firstName } });
     await notify([otherId], { type: 'call.incoming', title: `Incoming ${type === 'VIDEO' ? 'video' : 'voice'} call`, body: 'Tap to answer in SmartDoc.', data: { callId: call.id, encounterId: e.id, callType: type } }, { urgent: true });
+    // Patients who only use WhatsApp can't get the in-app ring: send them a link that opens the call in their browser.
+    if (e.channel === 'WHATSAPP' && otherId === e.patientId) {
+      const relay = await whatsappRepository.encounterForRelay(e.id);
+      if (relay && reachable(relay.patient)) {
+        const link = await createMagicLink(e.patientId, `/app/calls/${call.id}`);
+        await sendToPatient(relay.patient, { kind: 'text', body: `📞 ${displayName(me)} is calling you (${type === 'VIDEO' ? 'video' : 'voice'} call). Tap to join in your browser: ${link}` });
+      }
+    }
     await audit(meta, { action: 'call.start', resourceType: 'call', resourceId: call.id, patientId: e.patientId, metadata: { type } });
     return { callId: call.id, roomName: call.roomName, type: call.type, ...creds, recording: recordingState(call) };
   },

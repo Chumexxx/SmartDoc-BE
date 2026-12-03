@@ -15,6 +15,7 @@ import {
   signOutUser,
   statsContract,
   userDetail,
+  userOverview,
   verifyDoctorLicence,
   verifyHospital,
 } from '../dtos/admin.dto.js';
@@ -57,6 +58,16 @@ defineRoute(adminRouter, M, {
   permissions: ['admin:users:read'],
   summary: 'One account in detail: memberships, activity counts, live sessions, recent actions and internal notes (no clinical content)',
   handler: c.userDetail,
+});
+
+defineRoute(adminRouter, M, {
+  ...base,
+  ...userOverview,
+  method: 'get',
+  path: '/users/:id/overview',
+  permissions: ['admin:users:read'],
+  summary: 'User 360: sign-in methods, consultations and payments (counts), consents, check-ins, support, and the audit trail by and about the person. No clinical content.',
+  handler: c.userOverview,
 });
 
 defineRoute(adminRouter, M, {

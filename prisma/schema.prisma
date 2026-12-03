@@ -37,8 +37,17 @@ enum Language {
 
 model User {
   id                String     @id @default(uuid()) @db.Uuid
-  email             String     @unique
+  /// Optional: patients who start on WhatsApp are known by their phone number until they add an email
+  email             String?    @unique
   phone             String?    @unique
+  /// Social sign-in (patients): the provider's stable user id
+  googleSub         String?    @unique
+  appleSub          String?    @unique
+  /// WhatsApp: the patient wrote to SmartDoc on WhatsApp (and can be messaged there); STOP opts out
+  whatsappOptInAt       DateTime?
+  whatsappOptOutAt      DateTime?
+  /// Last message from the patient on WhatsApp: free-form replies are allowed for 24 hours after it, templates after
+  whatsappLastInboundAt DateTime?
   passwordHash      String?
   role              Role
   /// Role held before promotion to PLATFORM_ADMIN, restored on demotion
@@ -115,6 +124,8 @@ enum OtpPurpose {
   EMAIL_VERIFY
   PASSWORD_RESET
   PHONE_VERIFY
+  PHONE_LOGIN
+  MAGIC_LINK
 }
 
 model OtpCode {
@@ -129,6 +140,7 @@ model OtpCode {
   createdAt DateTime   @default(now())
 
   @@index([userId, purpose])
+  @@index([codeHash])
 }
 
 // ───────────────────────────── Patients ─────────────────────────────
@@ -422,6 +434,7 @@ model Encounter {
   handoffs      Handoff[]
   calls         Call[]
   prescriptions Prescription[]
+  followUps     FollowUp[]     @relation("FollowUpOf")
   payments      Payment[]
   attachments   Attachment[]
   appointments  Appointment[]
@@ -466,6 +479,9 @@ model Message {
   // Client-generated key so offline retries never create duplicates
   idempotencyKey String?
   readAt         DateTime?
+  /// WhatsApp consultations: a reply that couldn't be delivered because the 24-hour window had closed. Delivered as
+  /// soon as the patient writes again (they were sent a template saying a message is waiting).
+  whatsappPendingAt DateTime?
   createdAt      DateTime    @default(now())
 
   @@unique([encounterId, idempotencyKey])
@@ -598,6 +614,8 @@ model Prescription {
   notes       String?
   issuedAt    DateTime           @default(now())
   revokedAt   DateTime?
+  /// The patient can turn reminders off for a prescription
+  remindersEnabled Boolean @default(true)
   items       PrescriptionItem[]
 
   @@index([patientId])
@@ -614,6 +632,55 @@ model PrescriptionItem {
   frequency      String
   durationDays   Int?
   instructions   String?
+  /// Structured schedule for reminders (with durationDays). Null = no reminders for this item.
+  timesPerDay    Int?
+  reminders      DoseReminder[]
+}
+
+/// One scheduled dose. Created when a prescription is issued; sent by the reminders job; the patient marks it taken.
+model DoseReminder {
+  id        String           @id @default(uuid()) @db.Uuid
+  itemId    String           @db.Uuid
+  item      PrescriptionItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  patientId String           @db.Uuid
+  dueAt     DateTime
+  sentAt    DateTime?
+  takenAt   DateTime?
+  skippedAt DateTime?
+
+  @@index([patientId, dueAt])
+  @@index([sentAt, dueAt])
+}
+
+enum FollowUpStatus {
+  SCHEDULED
+  SENT
+  BETTER
+  SAME
+  WORSE
+  CANCELLED
+}
+
+/// A check-in the doctor schedules when closing (or during) a consultation. On the day, the patient is asked how they
+/// feel; "worse" opens a new consultation with the assistant (triaged as usual) and tells the doctor.
+model FollowUp {
+  id                  String         @id @default(uuid()) @db.Uuid
+  encounterId         String         @db.Uuid
+  encounter           Encounter      @relation("FollowUpOf", fields: [encounterId], references: [id], onDelete: Cascade)
+  patientId           String         @db.Uuid
+  doctorId            String         @db.Uuid
+  dueAt               DateTime
+  note                String?
+  status              FollowUpStatus @default(SCHEDULED)
+  sentAt              DateTime?
+  respondedAt         DateTime?
+  responseNoteEnc     String?
+  /// The new consultation opened when the patient feels worse
+  followUpEncounterId String?        @db.Uuid
+  createdAt           DateTime       @default(now())
+
+  @@index([status, dueAt])
+  @@index([patientId])
 }
 
 model AvailabilitySlot {

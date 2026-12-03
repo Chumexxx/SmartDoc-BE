@@ -40,6 +40,8 @@ export const prescriptionItemInput = z.object({
   route: z.string().trim().max(50).optional(),
   frequency: z.string().trim().min(1).max(100),
   durationDays: z.number().int().min(1).max(365).optional(),
+  /** Structured schedule so the patient gets reminders (needs durationDays): 1 = 08:00, 2 = 08:00 and 20:00, up to 4 a day. */
+  timesPerDay: z.number().int().min(1).max(4).optional(),
   instructions: z.string().trim().max(500).optional(),
 });
 export const prescriptionDto = z.object({
@@ -49,7 +51,8 @@ export const prescriptionDto = z.object({
   issuedAt: z.string(),
   revokedAt: z.string().nullable(),
   notes: z.string().nullable(),
-  items: z.array(prescriptionItemInput.extend({ id: z.string(), strength: z.string().nullable(), route: z.string().nullable(), durationDays: z.number().nullable(), instructions: z.string().nullable() })),
+  items: z.array(prescriptionItemInput.extend({ id: z.string(), strength: z.string().nullable(), route: z.string().nullable(), durationDays: z.number().nullable(), instructions: z.string().nullable(), timesPerDay: z.number().nullable() })),
+  remindersEnabled: z.boolean(),
 });
 export const toPrescriptionDto = (r: Prisma.PrescriptionGetPayload<{ include: typeof rxInclude }>) => ({
   id: r.id,
@@ -58,7 +61,8 @@ export const toPrescriptionDto = (r: Prisma.PrescriptionGetPayload<{ include: ty
   issuedAt: r.issuedAt.toISOString(),
   revokedAt: r.revokedAt?.toISOString() ?? null,
   notes: r.notes,
-  items: r.items.map((i) => ({ id: i.id, drugName: i.drugName, strength: i.strength, dose: i.dose, route: i.route, frequency: i.frequency, durationDays: i.durationDays, instructions: i.instructions })),
+  items: r.items.map((i) => ({ id: i.id, drugName: i.drugName, strength: i.strength, dose: i.dose, route: i.route, frequency: i.frequency, durationDays: i.durationDays, instructions: i.instructions, timesPerDay: i.timesPerDay })),
+  remindersEnabled: r.remindersEnabled,
 });
 
 export const recordingStateDto = z.object({

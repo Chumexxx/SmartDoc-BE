@@ -18,6 +18,7 @@ import { supportRouter } from './support.routes.js';
 import { supportDeskRouter } from './support-desk.routes.js';
 import { helpAdminRouter, helpRouter } from './help.routes.js';
 import { facilitiesRouter, facilityRegistryAdminRouter } from './facility-registry.routes.js';
+import { careClinicalRouter, careMeRouter } from './care.routes.js';
 
 /** Every API route, mounted under /api/v1 by app.ts. Each router file is a table of routes → controllers. */
 export const apiRouter = Router();
@@ -41,4 +42,6 @@ apiRouter.use('/help', helpRouter);
 apiRouter.use('/admin/support', supportDeskRouter);
 apiRouter.use('/admin/help', helpAdminRouter);
 apiRouter.use('/facilities', facilitiesRouter);
+apiRouter.use('/me', careMeRouter);
+apiRouter.use('/clinical', careClinicalRouter);
 apiRouter.use('/admin/facility-registry', facilityRegistryAdminRouter);
