@@ -147,6 +147,54 @@ export const adminService = {
     };
   },
 
+  /**
+   * User 360: everything an admin needs to understand an account in one place. Operational facts only (counts,
+   * statuses, sign-in, support, audit): no clinical content such as symptoms, triage levels or medicines.
+   */
+  async userOverview(meta: RequestMeta, id: string) {
+    const u = await repo.userDetail(id);
+    if (!u) throw notFound('User');
+    const [pStatus, pChannel, dStatus, last, pay, consents, tickets, openTickets, by, about, followUps, rxIssued, rxReceived] = await repo.overview(id);
+    await audit(meta, { action: 'admin.user.overview', resourceType: 'user', resourceId: id });
+    const counts = (rows: { _count: number }[], key: (r: never) => string) => Object.fromEntries(rows.map((r) => [key(r as never), r._count]));
+    // The audit log is append-only and not linked to users (so history never changes): look up names separately.
+    const names = new Map((await repo.namesFor([...new Set([...by, ...about].map((a) => a.actorId).filter((x): x is string => !!x))])).map((n) => [n.id, `${n.firstName} ${n.lastName}`.trim()]));
+    const row = (a: (typeof by)[number]) => ({
+      id: a.id.toString(),
+      action: a.action,
+      resourceType: a.resourceType,
+      resourceId: a.resourceId,
+      ip: a.ip,
+      at: a.createdAt.toISOString(),
+      actor: a.actorId ? { id: a.actorId, name: names.get(a.actorId) ?? 'Deleted user', role: a.actorRole ?? '' } : null,
+    });
+    return {
+      signIn: {
+        password: !!u.passwordHash,
+        google: !!u.googleSub,
+        apple: !!u.appleSub,
+        phoneVerified: !!u.phoneVerifiedAt,
+        emailVerified: !!u.emailVerifiedAt,
+        twoStep: !!u.mfaEnabledAt,
+        failedAttempts: u.failedLoginCount,
+        lockedUntil: u.lockedUntil && u.lockedUntil > new Date() ? u.lockedUntil.toISOString() : null,
+        whatsapp: { optedInAt: u.whatsappOptInAt?.toISOString() ?? null, optedOutAt: u.whatsappOptOutAt?.toISOString() ?? null, lastMessageAt: u.whatsappLastInboundAt?.toISOString() ?? null },
+      },
+      patient: {
+        consultationsByStatus: counts(pStatus, (r: { status: string }) => r.status),
+        consultationsByChannel: counts(pChannel, (r: { channel: string }) => r.channel),
+        prescriptions: rxReceived,
+        consents: consents.map((c) => ({ hospital: c.hospital.name, scope: c.scope, grantedAt: c.grantedAt.toISOString(), revokedAt: c.revokedAt?.toISOString() ?? null })),
+      },
+      doctor: { casesByStatus: counts(dStatus, (r: { status: string }) => r.status), prescriptionsIssued: rxIssued },
+      followUps: counts(followUps, (r: { status: string }) => r.status),
+      payments: { byStatus: counts(pay, (r: { status: string }) => r.status), paidKobo: pay.find((p) => p.status === 'SUCCESS')?._sum.amountKobo ?? 0 },
+      lastConsultationAt: last?.createdAt.toISOString() ?? null,
+      support: { open: openTickets, recent: tickets.map((t) => ({ ...t, createdAt: t.createdAt.toISOString() })) },
+      audit: { by: by.map(row), about: about.map(row) },
+    };
+  },
+
   async addNote(auth: AuthContext, meta: RequestMeta, targetId: string, body: string) {
     if (!(await repo.findUser(targetId))) throw notFound('User');
     const note = await repo.addNote(targetId, auth.userId, body);

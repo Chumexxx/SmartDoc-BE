@@ -12,6 +12,7 @@ import type {
   setUserStatus,
   signOutUser,
   userDetail,
+  userOverview,
   verifyDoctorLicence,
   verifyHospital,
 } from '../dtos/admin.dto.js';
@@ -21,6 +22,7 @@ export const adminController = {
   stats: () => svc.stats(),
   searchUsers: ({ query }: CtxOf<typeof searchUsers>) => svc.searchUsers(query),
   userDetail: ({ meta, params }: CtxOf<typeof userDetail>) => svc.userDetail(meta, params.id),
+  userOverview: ({ meta, params }: CtxOf<typeof userOverview>) => svc.userOverview(meta, params.id),
   setStatus: ({ auth, meta, params, body }: CtxOf<typeof setUserStatus>) => svc.setStatus(auth, meta, params.id, body),
   resetMfa: ({ auth, meta, params, body }: CtxOf<typeof resetUserMfa>) => svc.resetMfa(auth, meta, params.id, body.reason),
   deleteUser: ({ auth, meta, params, body }: CtxOf<typeof deleteUser>) => svc.deleteUser(auth, meta, params.id, body),

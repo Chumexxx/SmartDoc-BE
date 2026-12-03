@@ -123,3 +123,35 @@ export const toPendingDoctor = (d: { userId: string; mdcnLicenseNumber: string; 
   specialty: d.specialty,
   hospitals: d.user.memberships.map((m) => m.hospital.name),
 });
+
+// ─── User 360 ────────────────────────────────────────────────────────────
+const countBy = z.record(z.string(), z.number());
+const auditRow = z.object({ id: z.string(), action: z.string(), resourceType: z.string(), resourceId: z.string().nullable(), ip: z.string().nullable(), at: z.string(), actor: z.object({ id: z.string(), name: z.string(), role: z.string() }).nullable() });
+export const userOverview = {
+  params: idParam,
+  response: z.object({
+    signIn: z.object({
+      password: z.boolean(),
+      google: z.boolean(),
+      apple: z.boolean(),
+      phoneVerified: z.boolean(),
+      emailVerified: z.boolean(),
+      twoStep: z.boolean(),
+      failedAttempts: z.number(),
+      lockedUntil: z.string().nullable(),
+      whatsapp: z.object({ optedInAt: z.string().nullable(), optedOutAt: z.string().nullable(), lastMessageAt: z.string().nullable() }),
+    }),
+    patient: z.object({
+      consultationsByStatus: countBy,
+      consultationsByChannel: countBy,
+      prescriptions: z.number(),
+      consents: z.array(z.object({ hospital: z.string(), scope: z.string(), grantedAt: z.string(), revokedAt: z.string().nullable() })),
+    }),
+    doctor: z.object({ casesByStatus: countBy, prescriptionsIssued: z.number() }),
+    followUps: countBy,
+    payments: z.object({ byStatus: countBy, paidKobo: z.number() }),
+    lastConsultationAt: z.string().nullable(),
+    support: z.object({ open: z.number(), recent: z.array(z.object({ id: z.string(), reference: z.string(), subject: z.string(), status: z.string(), priority: z.string(), createdAt: z.string() })) }),
+    audit: z.object({ by: z.array(auditRow), about: z.array(auditRow) }),
+  }),
+};

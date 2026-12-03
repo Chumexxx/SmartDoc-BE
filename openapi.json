@@ -14086,6 +14086,418 @@
         }
       }
     },
+    "/api/v1/admin/users/{id}/overview": {
+      "get": {
+        "summary": "User 360: sign-in methods, consultations and payments (counts), consents, check-ins, support, and the audit trail by and about the person. No clinical content.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "signIn": {
+                      "type": "object",
+                      "properties": {
+                        "password": {
+                          "type": "boolean"
+                        },
+                        "google": {
+                          "type": "boolean"
+                        },
+                        "apple": {
+                          "type": "boolean"
+                        },
+                        "phoneVerified": {
+                          "type": "boolean"
+                        },
+                        "emailVerified": {
+                          "type": "boolean"
+                        },
+                        "twoStep": {
+                          "type": "boolean"
+                        },
+                        "failedAttempts": {
+                          "type": "number"
+                        },
+                        "lockedUntil": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "whatsapp": {
+                          "type": "object",
+                          "properties": {
+                            "optedInAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "optedOutAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "lastMessageAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "optedInAt",
+                            "optedOutAt",
+                            "lastMessageAt"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "password",
+                        "google",
+                        "apple",
+                        "phoneVerified",
+                        "emailVerified",
+                        "twoStep",
+                        "failedAttempts",
+                        "lockedUntil",
+                        "whatsapp"
+                      ]
+                    },
+                    "patient": {
+                      "type": "object",
+                      "properties": {
+                        "consultationsByStatus": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "consultationsByChannel": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "prescriptions": {
+                          "type": "number"
+                        },
+                        "consents": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "hospital": {
+                                "type": "string"
+                              },
+                              "scope": {
+                                "type": "string"
+                              },
+                              "grantedAt": {
+                                "type": "string"
+                              },
+                              "revokedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "hospital",
+                              "scope",
+                              "grantedAt",
+                              "revokedAt"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "consultationsByStatus",
+                        "consultationsByChannel",
+                        "prescriptions",
+                        "consents"
+                      ]
+                    },
+                    "doctor": {
+                      "type": "object",
+                      "properties": {
+                        "casesByStatus": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "prescriptionsIssued": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "casesByStatus",
+                        "prescriptionsIssued"
+                      ]
+                    },
+                    "followUps": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "number"
+                      }
+                    },
+                    "payments": {
+                      "type": "object",
+                      "properties": {
+                        "byStatus": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "paidKobo": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "byStatus",
+                        "paidKobo"
+                      ]
+                    },
+                    "lastConsultationAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "support": {
+                      "type": "object",
+                      "properties": {
+                        "open": {
+                          "type": "number"
+                        },
+                        "recent": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "reference": {
+                                "type": "string"
+                              },
+                              "subject": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "priority": {
+                                "type": "string"
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "reference",
+                              "subject",
+                              "status",
+                              "priority",
+                              "createdAt"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "open",
+                        "recent"
+                      ]
+                    },
+                    "audit": {
+                      "type": "object",
+                      "properties": {
+                        "by": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "action": {
+                                "type": "string"
+                              },
+                              "resourceType": {
+                                "type": "string"
+                              },
+                              "resourceId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "ip": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "at": {
+                                "type": "string"
+                              },
+                              "actor": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "role": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "role"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "action",
+                              "resourceType",
+                              "resourceId",
+                              "ip",
+                              "at",
+                              "actor"
+                            ]
+                          }
+                        },
+                        "about": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "action": {
+                                "type": "string"
+                              },
+                              "resourceType": {
+                                "type": "string"
+                              },
+                              "resourceId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "ip": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "at": {
+                                "type": "string"
+                              },
+                              "actor": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "role": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "role"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "action",
+                              "resourceType",
+                              "resourceId",
+                              "ip",
+                              "at",
+                              "actor"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "by",
+                        "about"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "signIn",
+                    "patient",
+                    "doctor",
+                    "followUps",
+                    "payments",
+                    "lastConsultationAt",
+                    "support",
+                    "audit"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
     "/api/v1/admin/users/{id}/status": {
       "post": {
         "summary": "Suspend or reactivate an account (suspending signs it out everywhere)",
