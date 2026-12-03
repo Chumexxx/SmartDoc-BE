@@ -23,6 +23,9 @@ This repository is the backend. It is one of three:
 - [How a consultation flows](#how-a-consultation-flows)
 - [Who can see a patient's record](#who-can-see-a-patients-record)
 - [Admin console and analytics](#admin-console-and-analytics)
+- [WhatsApp](#whatsapp)
+- [Signing in without a password (patients)](#signing-in-without-a-password-patients)
+- [Follow-up care](#follow-up-care)
 - [Recording calls](#recording-calls)
 - [Talking to the AI by voice](#talking-to-the-ai-by-voice)
 - [Logging and error reporting](#logging-and-error-reporting)
@@ -187,6 +190,62 @@ Everything under `/api/v1/admin/*` requires the `ADMIN` or `SUPER_ADMIN` role, t
 | `export?table=` | Any table as CSV. Exports are audited, and cells are protected against spreadsheet formula injection |
 
 Sections are cached for 60 seconds. They return aggregates only; no patient can be identified from them.
+
+## WhatsApp
+
+For many patients WhatsApp is their first and only way into SmartDoc: no app to download, no form to fill.
+
+**How it works**
+1. **First message.** A new number gets a patient account (WhatsApp has already verified the number). SmartDoc introduces itself and asks for consent under the NDPA. Nothing about their health is stored until they tap **I agree**.
+2. **The same assistant.** Text, voice notes (transcribed with Spitch), photos and videos go into a normal consultation (channel `WHATSAPP`), with the same triage, emergency checks and doctor handoff as the apps. If they sent a voice note, the answer is also sent as audio.
+3. **Replies come back on WhatsApp.** Everything the assistant, the doctor or SmartDoc posts in a WhatsApp consultation is relayed (`whatsapp-outbound.service.ts`).
+   - Paying, joining a call and seeing a prescription open the web app through a **one-time sign-in link** (15 minutes, single use).
+   - The doctor works in the app or on the web, with the full record.
+4. **The 24-hour rule.** WhatsApp allows free-form messages only within 24 hours of the patient's last message. After that a reply is held, the patient gets the `smartdoc_new_message` template, and held replies are delivered as soon as they write back.
+5. **Words patients can send:**
+
+| Word | What it does |
+|---|---|
+| `HELP` | Lists what they can do |
+| `NEW` | Starts a new consultation |
+| `LINK` | Sends a sign-in link for the browser |
+| `TAKEN` | Marks the latest medicine dose as taken |
+| `BETTER`, `SAME`, `WORSE` | Answers a check-in |
+| `STOP` / `START` | Turns WhatsApp messages off or back on |
+
+6. **Their account.** They can sign in to the app or web with their phone number: the code arrives on WhatsApp. They can connect Google later to add an email.
+
+**Setup**
+1. In Meta Business Manager: verify the business, create a WhatsApp Business account, add a dedicated phone number, and get the display name approved.
+2. Create a system user with a permanent token that has the `whatsapp_business_messaging` permission. Copy the token, the phone number ID and the WhatsApp Business account ID into the `WHATSAPP_*` settings, together with the app secret.
+3. Add the webhook `{API_PUBLIC_URL}/api/v1/whatsapp/webhook` with your `WHATSAPP_VERIFY_TOKEN`, and subscribe to **messages**.
+4. Submit these templates in WhatsApp Manager, language English (`en`), with exactly these names:
+
+| Name | Category | Body to submit |
+|---|---|---|
+| `smartdoc_new_message` | Utility | `Hello {{1}}, you have a new message from {{2}} on SmartDoc. Reply to this message to read it.` |
+| `smartdoc_dose_reminder` | Utility | `Hello {{1}}, it's time for your medicine: {{2}}. Reply TAKEN when you've taken it.` |
+| `smartdoc_follow_up` | Utility | `Hello {{1}}, {{2}} asked us to check on you. How are you feeling since your consultation? Reply BETTER, SAME or WORSE.` |
+| `smartdoc_sign_in_code` | Authentication | Meta's standard code template, with a "copy code" button |
+
+## Signing in without a password (patients)
+
+Patients can sign in with **Google** (web and mobile), **Apple** (iPhone), or their **phone number** with a one-time code. The code goes on WhatsApp if they use SmartDoc there, otherwise by SMS.
+- The API verifies Google and Apple ID tokens itself, checking the signature, issuer and audience against `GOOGLE_CLIENT_IDS` and `APPLE_CLIENT_IDS`.
+- A new account must accept the terms. If a patient with the same verified email already exists, Google or Apple is linked to that account instead of creating a second one.
+- Doctors, hospitals and admins can't use these methods: they keep email, password and two-step verification. Patients who turned on two-step verification still get asked for it.
+- Email is optional on accounts (WhatsApp and phone patients may have none). Paystack payments for them use an address on SmartDoc's own domain.
+
+## Follow-up care
+
+- **Medicine reminders.** When prescribing, the doctor can pick a schedule per medicine (1 to 4 times a day) together with the number of days.
+  - Every dose becomes a reminder in Lagos time: once a day is 08:00, twice a day is 08:00 and 20:00.
+  - A job every 5 minutes sends what's due, in-app, by push, and on WhatsApp with a **Taken** button. Reminders more than 2 hours late are skipped rather than sent late.
+  - Patients tick off doses on the **Medicines** screen and can turn reminders off per prescription. Revoking a prescription cancels its remaining reminders.
+- **Check-ins.** The treating doctor schedules one from the case panel ("in 3 days", with an optional note).
+  - On the day, an hourly job asks the patient how they feel: in the app, and on WhatsApp with **Better**, **The same** and **Worse** buttons.
+  - Better or the same: the doctor is told.
+  - Worse: a new consultation opens with the assistant, which triages it as usual (emergencies included), and the doctor gets an urgent notification.
 
 ## Recording calls
 

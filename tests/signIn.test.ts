@@ -18,7 +18,7 @@ beforeAll(() => {
   setIdentityVerifier({
     async verify(_provider: Provider, token: string) {
       if (!token.startsWith('fake.')) throw new Error('bad token');
-      const who = JSON.parse(Buffer.from(token.slice(5), 'base64url').toString()) as VerifiedIdentity;
+      const who = JSON.parse(Buffer.from(token.slice(5), 'base64url').toString()) as Partial<VerifiedIdentity> & { sub: string };
       return { email: null, emailVerified: false, firstName: null, lastName: null, ...who };
     },
   });
