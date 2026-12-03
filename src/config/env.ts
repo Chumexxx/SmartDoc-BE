@@ -99,6 +99,10 @@ const schema = z.object({
   // Logging and error reporting
   /** trace | debug | info | warn | error | fatal | silent. Default: debug in development, info in production, silent in tests. */
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent']).optional(),
+  /** Folder for log files (app.YYYY-MM-DD.log and error.YYYY-MM-DD.log). Default ./logs in development, off in production. */
+  LOG_DIR: z.string().optional(),
+  /** Days of log files to keep. */
+  LOG_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(14),
   /** Sentry project DSN. Empty = error reporting off (development). Set it in production and staging. */
   SENTRY_DSN: z.string().url().optional().or(z.literal('').transform(() => undefined)),
   SENTRY_ENVIRONMENT: z.string().optional(),

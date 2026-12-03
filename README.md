@@ -103,7 +103,7 @@ Other settings worth knowing about:
 | Command | What it does |
 |---|---|
 | `npm run dev` | API with live reload |
-| `npm run build` / `npm start` | Compile to `dist/` and run it |
+| `npm run build`, then `npm start` | Compile to `dist/`, then run the compiled API (production). Run the build first: `npm start` alone fails with "Cannot find module dist/server.js". For development use `npm run dev`. |
 | `npm test` | Vitest + supertest against `TEST_DATABASE_URL` (migrated automatically) |
 | `npm run lint` / `npm run typecheck` | ESLint / `tsc --noEmit` |
 | `npm run db:deploy` | Apply migrations |
@@ -280,6 +280,12 @@ Patients who can't type, or would rather not, can speak to the assistant and hea
 | Development | `debug` | Readable colour output |
 | Production | `info` | One JSON line per event, ready for any log platform (Better Stack, Datadog, Grafana Loki, CloudWatch) |
 | Tests | `silent` | None. Set `LOG_LEVEL=info` to debug a test run |
+
+**Log files.** In development, logs are also written to `./logs` (git-ignored): `app.<date>.N.log` has everything, and `error.<date>.N.log` has only errors and crashes. There is a new file each day, and the last `LOG_RETENTION_DAYS` days (default 14) are kept. Each line is one JSON event. In production, files are off by default, because hosts collect stdout. Set `LOG_DIR` to write them there too. Read them with any text editor, or follow one live in PowerShell:
+
+```powershell
+Get-Content logs\error.*.log -Wait
+```
 
 Every request gets an id. It is returned in the `X-Request-Id` header, written on the access-log line, and included in every 500 response. A user who reports an error can quote it, and that leads straight to the log line and the Sentry event. A valid incoming `X-Request-Id` (from a proxy or load balancer) is kept. Access lines also carry the user id and role, the status code and the response time, and use `warn` for 4xx responses and `error` for 5xx.
 

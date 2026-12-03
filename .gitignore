@@ -22,3 +22,4 @@ storage-test/
 
 # Demo sign-in sheet written by npm run db:seed
 DEMO_ACCOUNTS.md
+logs/
