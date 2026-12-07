@@ -46,13 +46,14 @@ export class AiUnavailableError extends Error {}
 
 // ─── Claude ────────────────────────────────────────────────────────────────
 
-class ClaudeProvider implements LlmProvider {
+/** Exported for tests, which give it a fake fetch through the client options. */
+export class ClaudeProvider implements LlmProvider {
   readonly name: string;
   private client: Anthropic;
 
-  constructor(apiKey: string, private model: string) {
+  constructor(apiKey: string, private model: string, clientOptions: Omit<NonNullable<ConstructorParameters<typeof Anthropic>[0]>, 'apiKey'> = {}) {
     this.name = model;
-    this.client = new Anthropic({ apiKey, timeout: 60_000, maxRetries: 2 });
+    this.client = new Anthropic({ apiKey, timeout: 60_000, maxRetries: 2, ...clientOptions });
   }
 
   /**

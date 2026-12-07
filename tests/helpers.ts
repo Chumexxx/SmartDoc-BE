@@ -51,7 +51,7 @@ export async function loginWithMfa(email: string) {
 /** A facility in SmartDoc's copy of the national Health Facility Registry, for a test hospital to register as. */
 export async function createRegistryFacility(over: { email?: string; operationalStatus?: string } = {}) {
   return prisma.facilityRegistryEntry.create({
-    data: { facilityCode: `TEST/${randomUUID().slice(0, 8).toUpperCase()}`, name: `Test Hospital ${randomUUID().slice(0, 4)}`, state: 'Lagos', lga: 'Ikeja', ownership: 'Private', facilityLevel: 'Secondary', operationalStatus: 'Operational', ...over },
+    data: { facilityCode: `TEST/${randomUUID().slice(0, 8).toUpperCase()}`, name: `Test Hospital ${randomUUID().slice(0, 12)}`, state: 'Lagos', lga: 'Ikeja', ownership: 'Private', facilityLevel: 'Secondary', operationalStatus: 'Operational', ...over },
   });
 }
 
