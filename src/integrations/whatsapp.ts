@@ -33,7 +33,7 @@ export const fakeWhatsAppMedia = new Map<string, { data: Buffer; mimeType: strin
 
 const digits = (phone: string) => phone.replace(/\D/g, '');
 
-function toPayload(msg: WhatsAppOutgoing): Record<string, unknown> {
+export function toPayload(msg: WhatsAppOutgoing): Record<string, unknown> {
   switch (msg.kind) {
     case 'text':
       return { type: 'text', text: { body: msg.body.slice(0, 4096), preview_url: true } };
@@ -62,7 +62,8 @@ function toPayload(msg: WhatsAppOutgoing): Record<string, unknown> {
   }
 }
 
-class CloudApi implements WhatsAppClient {
+/** Exported for tests, which run it against a fake fetch. */
+export class CloudApi implements WhatsAppClient {
   readonly live = true;
   private base = `https://graph.facebook.com/${env.WHATSAPP_API_VERSION}`;
   private headers = { Authorization: `Bearer ${env.WHATSAPP_ACCESS_TOKEN}` };

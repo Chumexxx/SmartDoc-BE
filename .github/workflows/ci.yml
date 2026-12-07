@@ -69,4 +69,12 @@ jobs:
       - run: npx prisma generate
       - name: Migrations apply cleanly to an empty database
         run: npx prisma migrate deploy
-      - run: npm test
+      - name: Unit and integration tests, with the coverage gate
+        run: npm test -- --coverage
+      - name: Keep the coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-coverage
+          path: coverage/
+          retention-days: 14

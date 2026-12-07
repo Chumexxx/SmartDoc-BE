@@ -13,6 +13,30 @@ let enabled = false;
 
 const SECRET_HEADERS = new Set(['authorization', 'cookie', 'set-cookie', 'x-support-token', 'x-paystack-signature']);
 
+type SentryEvent = Sentry.ErrorEvent;
+type SentryBreadcrumb = Sentry.Breadcrumb;
+
+/** Strips anything that could identify a patient or grant access before an event leaves the server. */
+export function scrubEvent(event: SentryEvent): SentryEvent {
+  if (event.request) {
+    delete event.request.data;
+    delete event.request.cookies;
+    delete event.request.query_string;
+    if (event.request.url) event.request.url = event.request.url.split('?')[0];
+    if (event.request.headers) {
+      for (const h of Object.keys(event.request.headers)) if (SECRET_HEADERS.has(h.toLowerCase())) delete event.request.headers[h];
+    }
+  }
+  if (event.user) event.user = { id: event.user.id, ...(event.user.role ? { role: event.user.role } : {}) };
+  return event;
+}
+
+/** HTTP breadcrumbs can contain signed URLs; keep the path only. */
+export function scrubBreadcrumb(crumb: SentryBreadcrumb): SentryBreadcrumb {
+  if (crumb.data && typeof crumb.data.url === 'string') crumb.data.url = crumb.data.url.split('?')[0];
+  return crumb;
+}
+
 export function initSentry() {
   if (!env.SENTRY_DSN || env.isTest) return;
   Sentry.init({
@@ -32,24 +56,8 @@ export function initSentry() {
       stackFrameVariables: false,
     },
     tracesSampleRate: env.SENTRY_TRACES_SAMPLE_RATE,
-    beforeSend(event) {
-      if (event.request) {
-        delete event.request.data;
-        delete event.request.cookies;
-        delete event.request.query_string;
-        if (event.request.url) event.request.url = event.request.url.split('?')[0];
-        if (event.request.headers) {
-          for (const h of Object.keys(event.request.headers)) if (SECRET_HEADERS.has(h.toLowerCase())) delete event.request.headers[h];
-        }
-      }
-      if (event.user) event.user = { id: event.user.id, ...(event.user.role ? { role: event.user.role } : {}) };
-      return event;
-    },
-    beforeBreadcrumb(crumb) {
-      // HTTP breadcrumbs can contain signed URLs; keep the path only.
-      if (crumb.data && typeof crumb.data.url === 'string') crumb.data.url = crumb.data.url.split('?')[0];
-      return crumb;
-    },
+    beforeSend: scrubEvent,
+    beforeBreadcrumb: scrubBreadcrumb,
   });
   enabled = true;
 }
