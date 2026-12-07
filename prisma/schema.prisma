@@ -421,8 +421,6 @@ model Encounter {
   title            String          @default("New consultation")
   chiefComplaint   String?
   language         Language        @default(en)
-  /// Set when the patient picked the reply language in the chat: the assistant then always answers in it
-  languageChosenAt DateTime?
   channel          Channel         @default(WEB)
   closedAt         DateTime?
   closedReason     String?

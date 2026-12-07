@@ -4,7 +4,7 @@ import { aiLimiter } from '../middleware/rate-limit.middleware.js';
 import { memoryUpload } from '../integrations/storage.js';
 import { encountersController as c } from '../controllers/encounters.controller.js';
 import { MEDIA_MAX_MB } from '../models/encounters.model.js';
-import { setChatLanguage, messageSpeech, voiceCapabilities, closeEncounter, getEncounter, listEncounters, listMessages, markRead, requestDoctorContract, sendAttachment, sendText, startEncounter } from '../dtos/encounters.dto.js';
+import { messageSpeech, voiceCapabilities, closeEncounter, getEncounter, listEncounters, listMessages, markRead, requestDoctorContract, sendAttachment, sendText, startEncounter } from '../dtos/encounters.dto.js';
 
 export const encountersRouter = Router();
 const M = '/encounters';
@@ -104,16 +104,6 @@ defineRoute(encountersRouter, M, {
   permissions: ['encounters:read'],
   summary: 'Mark the other side’s messages as read',
   handler: c.markRead,
-});
-
-defineRoute(encountersRouter, M, {
-  ...setChatLanguage,
-  method: 'post',
-  path: '/:id/language',
-  tags,
-  permissions: ['encounters:message'],
-  summary: 'Patients: choose the language the assistant replies in (the app itself stays in English)',
-  handler: c.setLanguage,
 });
 
 defineRoute(encountersRouter, M, {

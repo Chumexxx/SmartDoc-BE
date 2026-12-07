@@ -1,6 +1,6 @@
 import type { CtxOf } from '../models/handler-context.model.js';
 import { encountersService as svc } from '../services/encounters.service.js';
-import type { setChatLanguage, messageSpeech, voiceCapabilities, closeEncounter, getEncounter, listEncounters, listMessages, markRead, requestDoctorContract, sendAttachment, sendText, startEncounter } from '../dtos/encounters.dto.js';
+import type { messageSpeech, voiceCapabilities, closeEncounter, getEncounter, listEncounters, listMessages, markRead, requestDoctorContract, sendAttachment, sendText, startEncounter } from '../dtos/encounters.dto.js';
 
 /** Consultations: hands each request to the consultation service (which records every read in the audit trail). */
 export const encountersController = {
@@ -14,6 +14,5 @@ export const encountersController = {
   speech: ({ auth, meta, params }: CtxOf<typeof messageSpeech>) => svc.speech(auth, meta, params.id, params.messageId),
   markRead: ({ auth, params }: CtxOf<typeof markRead>) => svc.markRead(auth, params.id),
   requestDoctor: ({ auth, meta, params }: CtxOf<typeof requestDoctorContract>) => svc.requestDoctor(auth, meta, params.id),
-  setLanguage: ({ auth, meta, params, body }: CtxOf<typeof setChatLanguage>) => svc.setLanguage(auth, meta, params.id, body.language),
   close: ({ auth, meta, params, body }: CtxOf<typeof closeEncounter>) => svc.close(auth, meta, params.id, body.reason),
 };

@@ -133,11 +133,6 @@ export const messageSpeech = {
   params: z.object({ id: z.uuid(), messageId: z.uuid() }),
   response: z.object({ url: z.string(), expiresAt: z.string() }),
 };
-export const setChatLanguage = {
-  params: idParam,
-  body: z.object({ language: z.enum(['en', 'pcm', 'yo', 'ha', 'ig']) }).strict(),
-  response: z.object({ ok: z.literal(true), language: z.enum(['en', 'pcm', 'yo', 'ha', 'ig']) }),
-};
 export const markRead = { params: idParam, response: z.object({ ok: z.literal(true) }) };
 export const requestDoctorContract = { params: idParam, response: z.object({ ok: z.literal(true) }) };
 export const closeEncounter = { params: idParam, body: z.object({ reason: z.string().trim().max(300).optional() }).strict(), response: z.object({ ok: z.literal(true) }) };

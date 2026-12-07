@@ -6,9 +6,6 @@ import { encounterPeopleInclude } from '../dtos/encounters.dto.js';
 export const encountersRepository = {
   findUser: (id: string) => prisma.user.findUniqueOrThrow({ where: { id } }),
   countOpenFor: (patientId: string) => prisma.encounter.count({ where: { patientId, status: { not: 'CLOSED' } } }),
-  /** The language the assistant replies in, for this consultation and as the patient's default for the next one. */
-  setLanguage: (id: string, patientId: string, language: 'en' | 'pcm' | 'yo' | 'ha' | 'ig') =>
-    prisma.$transaction([prisma.encounter.update({ where: { id }, data: { language, languageChosenAt: new Date() } }), prisma.user.update({ where: { id: patientId }, data: { preferredLanguage: language } })]),
   create: (data: { patientId: string; channel: 'WEB' | 'MOBILE' | 'WHATSAPP'; language: 'en' | 'pcm' | 'yo' | 'ha' | 'ig' }) => prisma.encounter.create({ data }),
 
   findDetail: (id: string) =>
