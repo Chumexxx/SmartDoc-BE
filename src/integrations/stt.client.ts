@@ -22,8 +22,9 @@ class NoTranscription implements SttProvider {
 
 class SpitchStt implements SttProvider {
   readonly name = 'spitch';
-  transcribe(audio: Buffer, mimeType: string, language: Language) {
-    return spitchTranscribe(audio, mimeType, language);
+  /** The language hint is ignored on purpose: Spitch detects the spoken language itself. */
+  transcribe(audio: Buffer, mimeType: string) {
+    return spitchTranscribe(audio, mimeType);
   }
 }
 

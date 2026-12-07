@@ -261,9 +261,11 @@ Calls are recorded only when **both** people agree, during the call:
 
 ## Talking to the AI by voice
 
+**No language to choose.** The app's screens are in English. Patients just type or speak in English, Pidgin, Yoruba, Hausa or Igbo. Spitch detects the language of voice notes, and the assistant detects the language of each message and replies in it, out loud as well when they spoke. The same applies on WhatsApp.
+
 Patients who can't type, or would rather not, can speak to the assistant and hear its answers.
 
-1. **Speaking.** The patient records a voice note in the chat. With `STT_PROVIDER=spitch` it is transcribed in the consultation's language (Nigerian English, Pidgin, Yoruba, Hausa or Igbo), the transcript is stored encrypted next to the recording, and the AI answers what was said. If transcription is off or fails, nothing is lost: the voice note is kept for the doctor, and the AI asks the patient to type a short summary.
+1. **Speaking.** The patient records a voice note in the chat. With `STT_PROVIDER=spitch` Spitch detects the spoken language itself (Nigerian English, Pidgin, Yoruba, Hausa or Igbo) and transcribes it, the transcript is stored encrypted next to the recording, and the AI answers what was said. If transcription is off or fails, nothing is lost: the voice note is kept for the doctor, and the AI asks the patient to type a short summary.
 2. **Listening.** Every assistant and doctor reply has a **Listen** button, and patients can switch on **Read replies aloud** so each new answer plays automatically. With `TTS_PROVIDER=spitch` the server reads the reply in a natural Nigerian voice for that language (`POST /encounters/:id/messages/:messageId/speech`). The audio is generated once, stored encrypted like any other media, served through a short-lived signed link, and each playback is audited. Without a provider the endpoint answers `503 SPEECH_UNAVAILABLE`, and the apps fall back to the device's own voice. Where the device has no voice for Yoruba, Hausa or Igbo, the app says so rather than reading the text with an English voice.
 3. **Capabilities.** `GET /encounters/voice` tells the apps which of the two is switched on, so they show the right hint.
 
