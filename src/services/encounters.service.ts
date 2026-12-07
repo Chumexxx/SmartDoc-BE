@@ -184,6 +184,20 @@ export const encountersService = {
     return { ok: true as const };
   },
 
+  /**
+   * The patient chooses the language the assistant replies in (English, Pidgin, Yoruba, Hausa, Igbo). Only the
+   * conversation changes; the app itself stays in English. Also remembered for their next consultation.
+   */
+  async setLanguage(auth: AuthContext, meta: RequestMeta, id: string, language: Lang) {
+    const e = await loadAccessibleEncounter(auth, id);
+    if (e.patientId !== auth.userId) throw forbidden('Only the patient can choose the conversation language');
+    if (e.status === 'CLOSED') throw badRequest('This consultation is closed');
+    await repo.setLanguage(e.id, e.patientId, language);
+    emitToEncounter(e.id, 'encounter:updated', { id: e.id, language });
+    await audit(meta, { action: 'encounter.language', resourceType: 'encounter', resourceId: e.id, patientId: e.patientId, metadata: { language } });
+    return { ok: true as const, language };
+  },
+
   async requestDoctor(auth: AuthContext, meta: RequestMeta, id: string) {
     const e = await loadAccessibleEncounter(auth, id);
     if (e.patientId !== auth.userId) throw forbidden();

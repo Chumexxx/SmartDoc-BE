@@ -9785,6 +9785,98 @@
         }
       }
     },
+    "/api/v1/encounters/{id}/language": {
+      "post": {
+        "summary": "Patients: choose the language the assistant replies in (the app itself stays in English)",
+        "tags": [
+          "Encounters"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "language": {
+                    "type": "string",
+                    "enum": [
+                      "en",
+                      "pcm",
+                      "yo",
+                      "ha",
+                      "ig"
+                    ]
+                  }
+                },
+                "required": [
+                  "language"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "language": {
+                      "type": "string",
+                      "enum": [
+                        "en",
+                        "pcm",
+                        "yo",
+                        "ha",
+                        "ig"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "language"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
     "/api/v1/encounters/{id}/request-doctor": {
       "post": {
         "summary": "Ask for a human doctor now",

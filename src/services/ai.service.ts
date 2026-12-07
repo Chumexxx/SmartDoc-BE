@@ -23,11 +23,20 @@ const EMERGENCY_TEXT: Record<string, string> = {
 const AI_DOWN_TEXT =
   "Our assistant is having trouble right now, so we're connecting you straight to a doctor. If your symptoms are severe, go to the nearest emergency department or call 112.";
 
-/** Patient facts the AI may use. Kept short and free of identifiers (no name, phone or address). */
-export async function buildPatientContext(patientId: string, language: string): Promise<string> {
+const LANGUAGE_NAMES: Record<string, string> = { en: 'English', pcm: 'Nigerian Pidgin', yo: 'Yoruba', ha: 'Hausa', ig: 'Igbo' };
+
+/**
+ * Patient facts the AI may use. Kept short and free of identifiers (no name, phone or address).
+ * `chosen`: the patient picked the reply language in the chat, so it always wins.
+ */
+export async function buildPatientContext(patientId: string, language: string, chosen = false): Promise<string> {
   const p = await repo.patientProfile(patientId);
   const lines = ['## About this patient (from their SmartDoc profile; may be incomplete)'];
-  lines.push(`Preferred language: ${language}`);
+  lines.push(
+    chosen
+      ? `Reply language: ${LANGUAGE_NAMES[language] ?? language}. The patient chose this in the chat: always reply in ${LANGUAGE_NAMES[language] ?? language}, even if they write in another language.`
+      : `Preferred language: ${language}`,
+  );
   if (p) {
     const age = ageFrom(p.dateOfBirth);
     if (age !== null) lines.push(`Age: ${age}`);
@@ -112,16 +121,17 @@ export async function runIntake(encounterId: string, latestText: string | null):
 
   const llm = getLlm();
   try {
-    const [context, history] = await Promise.all([buildPatientContext(encounter.patientId, encounter.language), loadHistory(encounterId)]);
+    const [context, history] = await Promise.all([buildPatientContext(encounter.patientId, encounter.language, !!encounter.languageChosenAt), loadHistory(encounterId)]);
     const result = await llm.intakeTurn(context, history);
 
     const aiMessage = await postMessage({ encounterId, senderType: 'AI', text: result.reply });
     await repo.updateEncounter(encounterId, {
-      language: result.language,
+      // Follow the language the patient writes in, unless they picked one in the chat.
+      ...(encounter.languageChosenAt ? {} : { language: result.language }),
       ...(result.chief_complaint && !encounter.chiefComplaint ? { chiefComplaint: result.chief_complaint.slice(0, 200) } : {}),
       ...(result.title && encounter.title === 'New consultation' ? { title: result.title.slice(0, 80) } : {}),
     });
-    encounter.language = result.language;
+    if (!encounter.languageChosenAt) encounter.language = result.language;
 
     let level = encounter.triageLevel;
     if (result.triage_level) {
