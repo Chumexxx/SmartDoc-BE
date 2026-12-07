@@ -10,8 +10,9 @@ export const appointmentsRepository = {
     !!(await prisma.encounter.findFirst({ where: { id: encounterId, patientId }, select: { id: true } })),
 
   /**
-   * Book atomically: returns null if the doctor already has an overlapping booking. Two bookings racing for the same
-   * time make Postgres abort one serializable transaction (P2034); it is retried, and the retry sees the other booking.
+   * Book atomically: returns null if the doctor already has an overlapping booking. Bookings racing for the same time
+   * make Postgres abort serializable transactions (P2034). Each retry waits a short random time so racers stop
+   * colliding, and then sees the other booking. If it still can't get through, the time is treated as taken.
    */
   async bookIfFree(data: { patientId: string; doctorId: string; hospitalId: string | null; encounterId?: string; startsAt: Date; endsAt: Date; reason?: string }) {
     for (let attempt = 1; ; attempt++) {
@@ -26,7 +27,9 @@ export const appointmentsRepository = {
         );
       } catch (err) {
         const conflict = err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2034';
-        if (!conflict || attempt >= 3) throw err;
+        if (!conflict) throw err;
+        if (attempt >= 5) return null;
+        await new Promise((r) => setTimeout(r, 10 + Math.random() * 40 * attempt));
       }
     }
   },

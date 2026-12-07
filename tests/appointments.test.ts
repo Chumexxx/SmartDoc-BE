@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { api, bearer, createDoctor, createHospital, createPatient } from './helpers.js';
 import { sentPushes } from '../src/integrations/expo-push.js';
+import { prisma } from '../src/database/prisma.js';
 
 const inDays = (d: number, hour = 9) => {
   const t = new Date();
@@ -64,12 +65,13 @@ describe('booking', () => {
     expect(avail.body.find((o: { id: string; booked: boolean }) => o.id === id)?.booked ?? true).toBe(true);
   });
 
-  it('the same slot cannot be booked twice', async () => {
-    const [a, b] = [await createPatient(), await createPatient()];
+  it('the same slot cannot be booked twice, even by five people at once', async () => {
+    const patients = await Promise.all(Array.from({ length: 5 }, () => createPatient()));
     const s = slot(6, 9);
     const id = (await openSlots(s)).find((o) => o.startsAt === s.startsAt)!.id;
-    const results = await Promise.all([a, b].map((p) => api().post('/api/v1/appointments').set(bearer(p.token)).send({ slotId: id })));
-    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    const results = await Promise.all(patients.map((p) => api().post('/api/v1/appointments').set(bearer(p.token)).send({ slotId: id })));
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409, 409, 409]);
+    expect(await prisma.appointment.count({ where: { doctorId: doctor.id, startsAt: new Date(s.startsAt), status: 'BOOKED' } })).toBe(1);
   });
 
   it('unknown slots and someone else’s consultation are refused', async () => {
