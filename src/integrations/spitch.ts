@@ -32,11 +32,13 @@ async function call(path: string, init: RequestInit) {
   return res;
 }
 
-export async function spitchTranscribe(audio: Buffer, mimeType: string, language: Language): Promise<string | null> {
+/**
+ * Transcribe a voice note. No language is sent: Spitch detects it, so a patient can speak Igbo, Hausa, Yoruba, Pidgin
+ * or English without choosing anything. The assistant then answers in the language of the transcript.
+ */
+export async function spitchTranscribe(audio: Buffer, mimeType: string): Promise<string | null> {
   const form = new FormData();
   form.append('content', new Blob([new Uint8Array(audio)], { type: mimeType }), `voice-note.${EXT[mimeType] ?? 'webm'}`);
-  const lang = SPITCH_LANGUAGE[language];
-  if (lang) form.append('language', lang);
   const res = await call('/transcriptions', { method: 'POST', body: form });
   const body = (await res.json()) as { text?: string };
   const text = body.text?.trim();
