@@ -38,6 +38,9 @@ This repository is the backend. It is one of three:
 
 ---
 
+
+Development is test-driven: see [CONTRIBUTING.md](CONTRIBUTING.md) for writing the test first, how the tests work, and what CI requires before merging.
+
 ## Getting started
 
 **Prerequisites:** Node.js 24+, PostgreSQL 16+ (18 is what development uses), npm.

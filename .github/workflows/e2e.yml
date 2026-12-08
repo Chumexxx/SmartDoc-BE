@@ -1,0 +1,17 @@
+# End-to-end: this pull request's API with the website's main branch, in real browsers.
+# The workflow itself lives in the website repository, so both repositories run exactly the same tests.
+name: End-to-end
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: Website and API together
+    uses: Chumexxx/SmartDoc-FE/.github/workflows/e2e.yml@main
