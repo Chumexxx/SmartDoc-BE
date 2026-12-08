@@ -7,7 +7,7 @@
  *  - a super admin and a platform admin.
  *
  * Safe to re-run: the first run creates everything; later runs keep the data and only issue a new demo password.
- * Every demo account shares one generated password, and two-step verification is off so you can try turning it
+ * Every demo account shares one generated password (or SEED_PASSWORD, which CI's end-to-end tests set), and two-step verification is off so you can try turning it
  * on. Logins are written to DEMO_ACCOUNTS.md (git-ignored) — never printed. Refuses to run in production.
  */
 import { writeFileSync } from 'node:fs';
@@ -26,7 +26,8 @@ if (env.isProd) throw new Error('Refusing to seed a production database');
 const DOMAIN = 'demo.smartdoc.ng';
 const email = (local: string) => `${local}@${DOMAIN}`;
 const OUT = 'DEMO_ACCOUNTS.md';
-const password = `Demo-${randomBytes(6).toString('base64url')}-9a`;
+// CI's end-to-end run passes its own throwaway password (SEED_PASSWORD) so its browser tests can sign in.
+const password = process.env.SEED_PASSWORD || `Demo-${randomBytes(6).toString('base64url')}-9a`;
 const hours = (h: number) => new Date(Date.now() + h * 3600_000);
 const days = (d: number) => hours(d * 24);
 
