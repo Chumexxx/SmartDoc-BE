@@ -8,7 +8,7 @@ const json = (message: string) => ({ error: { code: 'RATE_LIMITED', message } })
 const make = (windowMs: number, limit: number, message: string) =>
   rateLimit({
     windowMs,
-    limit: env.isTest ? 10_000 : limit,
+    limit: env.isTest ? 10_000 : env.RELAX_RATE_LIMITS ? limit * 100 : limit,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     message: json(message),

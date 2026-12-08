@@ -110,6 +110,14 @@ const schema = z.object({
   SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0),
   /** Build or git SHA, so errors show which release they came from. */
   RELEASE: z.string().optional(),
+
+  // End-to-end test runs sign in many times from one address; this raises every rate limit 100-fold for them.
+  // Refused in production.
+  RELAX_RATE_LIMITS: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true')
+    .refine((v) => !(v && isProd), 'must not be set in production'),
 });
 
 const parsed = schema.safeParse(process.env);
